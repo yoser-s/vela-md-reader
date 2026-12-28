@@ -1,0 +1,11 @@
+node_modules/
+build/
+dist/
+syncer-v2/target/
+syncer-v2/dist/
+syncer/dist/
+syncer/md-reader-syncer-plugin.zip
+.screenshots/
+.idea/
+.vscode/
+*.log

@@ -1,0 +1,2762 @@
+<template>
+  <div class="page">
+    <!-- 阅读主界面：官方 Vela 风格，标题左对齐，不在正文页显示进度与目录位置 -->
+    <div class="top" if="{{panel === ''}}">
+      <div class="clock-row" if="{{showClock}}">
+        <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
+      </div>
+      <div class="nav-row">
+        <div class="back-btn" onclick="goBack">
+          <text class="back-ico" style="color: {{textColor}};">‹</text>
+        </div>
+        <div class="title-box">
+          <text class="title" style="color: {{textColor}};">{{title}}</text>
+        </div>
+        <div class="menu-btn" onclick="openMenu" if="{{status === 'ready'}}">
+          <text class="menu-txt" style="color: {{textColor}};">...</text>
+        </div>
+        <div class="menu-placeholder" if="{{status !== 'ready'}}"></div>
+      </div>
+    </div>
+
+    <scroll id="readerScroll" class="content" if="{{panel === ''}}" scroll-y="true" bounces="true" onscroll="onScroll" oncrownrotationchanged="onCrown">
+      <div class="doc" if="{{status === 'ready'}}">
+        <div if="{{padTop > 0}}" class="vpad" style="height: {{padTop}}px;"></div>
+        <div for="{{(ui, b) in visibleBlocks}}" tid="key" class="vrow" style="padding-top: {{b.mt}}px; padding-bottom: {{b.mb}}px; padding-left: {{b.pad}}px;">
+          <text if="{{b.marker}}" class="mk {{b.mkCls}}" style="width: {{b.mkW}}px; height: {{b.lh}}px; font-size: {{b.mfs}}px; line-height: {{b.lh}}px;">{{b.marker}}</text>
+          <div if="{{b.mode === 'text'}}" class="vcol">
+            <text for="{{ln in b.lines}}" class="blk {{b.cls}}" style="height: {{b.lh}}px; font-size: {{b.fs}}px; line-height: {{b.lh}}px; color: {{textColor}};"><span for="{{s in ln.segs}}" class="{{s.cls}}">{{s.text}}</span></text>
+          </div>
+          <div elif="{{b.mode === 'quote'}}" class="box quotebox">
+            <text for="{{ln in b.lines}}" class="blk blk-quote" style="height: {{b.lh}}px; font-size: {{b.fs}}px; line-height: {{b.lh}}px; color: {{textColor}};"><span for="{{s in ln.segs}}" class="{{s.cls}}">{{s.text}}</span></text>
+          </div>
+          <div elif="{{b.mode === 'code'}}" class="box codebox">
+            <text for="{{ln in b.lines}}" class="codeln" style="height: {{b.lh}}px; font-size: {{b.fs}}px; line-height: {{b.lh}}px; color: {{textColor}};">{{ln.text}}</text>
+          </div>
+          <div elif="{{b.mode === 'table'}}" class="trow">
+            <div for="{{c in b.cells}}" class="tcell" style="width: {{c.w}}px;">
+              <text for="{{ln in c.lines}}" class="tcell-ln {{b.cellCls}}" style="width: {{c.tw}}px; height: {{b.lh}}px; font-size: {{b.fs}}px; line-height: {{b.lh}}px; color: {{textColor}};">{{ln.text}}</text>
+            </div>
+          </div>
+          <div elif="{{b.mode === 'divider'}}" class="tdiv" style="height: {{b.h}}px;"></div>
+          <div elif="{{b.mode === 'chap'}}" class="chap-end" style="height: {{b.h}}px;">
+            <div class="chap-btn" style="height: {{b.h}}px;" onclick="onEndTap">
+              <text class="chap-btn-main">{{b.label}}</text>
+              <text class="chap-btn-sub" if="{{b.sub}}">{{b.sub}}</text>
+            </div>
+          </div>
+          <div elif="{{b.mode === 'end'}}" class="doc-end">
+            <text class="doc-end-txt" style="height: {{b.h}}px; line-height: {{b.h}}px; color: {{textColor}};">— 完 —</text>
+          </div>
+        </div>
+        <div if="{{padBottom > 0}}" class="vpad" style="height: {{padBottom}}px;"></div>
+      </div>
+
+      <div class="state" if="{{status === 'loading'}}">
+        <text class="state-title">正在加载…</text>
+      </div>
+      <div class="state" elif="{{status === 'empty'}}">
+        <text class="state-title">这是一篇空文档</text>
+        <text class="state-txt">{{errorMsg}}</text>
+        <div class="ghost-btn" onclick="goBack">
+          <text class="ghost-btn-txt">返回书架</text>
+        </div>
+      </div>
+      <div class="state" elif="{{status === 'error'}}">
+        <text class="state-title">打不开这篇文档</text>
+        <text class="state-txt">{{errorMsg}}</text>
+        <div class="ghost-btn" onclick="goBack">
+          <text class="ghost-btn-txt">返回书架</text>
+        </div>
+      </div>
+    </scroll>
+
+    <!-- 目录（首次打开目录模式 / 阅读中打开目录共用） -->
+    <div class="panel" if="{{panel === 'toc'}}">
+      <div class="top">
+        <div class="clock-row" if="{{showClock}}">
+          <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
+        </div>
+        <div class="nav-row">
+          <div class="back-btn" onclick="tocBack">
+            <text class="back-ico" style="color: {{textColor}};">‹</text>
+          </div>
+          <div class="title-box">
+            <text class="title" style="color: {{textColor}};">目录</text>
+            <text class="title-sub" style="color: {{textColor}};">{{title}} · 共 {{chapterCount}} 章</text>
+          </div>
+          <div class="menu-placeholder"></div>
+        </div>
+      </div>
+      <scroll id="tocScroll" class="toc-scroll" scroll-y="true">
+        <div class="toc-inner">
+          <div for="{{toc}}" tid="id" class="{{$item.cls}}" onclick="tapToc($idx)">
+            <text class="{{$item.noCls}}" if="{{$item.no}}">{{$item.no}}</text>
+            <text class="toc-name">{{$item.title}}</text>
+            <text class="toc-now" if="{{$item.active}}">当前</text>
+          </div>
+          <div class="toc-tip" if="{{tocFirst}}">选择一章开始阅读</div>
+          <div class="toc-gap"></div>
+        </div>
+      </scroll>
+    </div>
+
+    <!-- 阅读菜单：阅读进度与目录位置只在菜单里展示 -->
+    <div class="panel" if="{{panel === 'menu'}}">
+      <div class="top">
+        <div class="clock-row" if="{{showClock}}">
+          <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
+        </div>
+        <div class="nav-row">
+          <div class="back-btn" onclick="closePanel">
+            <text class="back-ico" style="color: {{textColor}};">‹</text>
+          </div>
+          <div class="title-box">
+            <text class="title" style="color: {{textColor}};">菜单</text>
+          </div>
+          <div class="menu-placeholder"></div>
+        </div>
+      </div>
+      <scroll class="toc-scroll" scroll-y="true">
+        <div class="menu-inner">
+          <div class="prog-card">
+            <text class="prog-label">阅读进度</text>
+            <div class="prog-row">
+              <text class="prog-pct">{{pct}}%</text>
+              <text class="prog-loc">{{chapterLabel}}</text>
+            </div>
+            <div class="prog-bar">
+              <div class="prog-fill" style="width: {{pct}}%;"></div>
+            </div>
+          </div>
+
+          <div class="menu-item" onclick="openToc">
+            <div class="menu-info">
+              <text class="menu-name">目录</text>
+            </div>
+            <text class="menu-arrow">›</text>
+          </div>
+          <div class="menu-item" onclick="openSettings">
+            <div class="menu-info">
+              <text class="menu-name">设置</text>
+            </div>
+            <text class="menu-arrow">›</text>
+          </div>
+          <div class="menu-item" onclick="goBack">
+            <div class="menu-info">
+              <text class="menu-name">返回书架</text>
+            </div>
+            <text class="menu-arrow">›</text>
+          </div>
+          <div class="menu-item" onclick="askDelete" if="{{canDelete}}">
+            <div class="menu-info">
+              <text class="menu-name menu-danger">删除文档</text>
+            </div>
+            <text class="menu-arrow">›</text>
+          </div>
+        </div>
+      </scroll>
+    </div>
+
+    <!-- 删除同步文档确认 -->
+    <div class="panel" if="{{panel === 'confirmDelete'}}">
+      <div class="top">
+        <div class="clock-row" if="{{showClock}}">
+          <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
+        </div>
+        <div class="nav-row">
+          <div class="back-btn" onclick="cancelDelete">
+            <text class="back-ico" style="color: {{textColor}};">‹</text>
+          </div>
+          <div class="title-box">
+            <text class="title" style="color: {{textColor}};">删除文档</text>
+            <text class="title-sub" style="color: {{textColor}};">{{title}}</text>
+          </div>
+          <div class="menu-placeholder"></div>
+        </div>
+      </div>
+      <div class="confirm-body">
+        <text class="confirm-title">确定删除这篇文档？</text>
+        <text class="confirm-desc">{{deleteDesc}}</text>
+        <div class="confirm-btns">
+          <div class="confirm-btn cancel-btn" onclick="cancelDelete">
+            <text class="confirm-btn-txt">取消</text>
+          </div>
+          <div class="confirm-btn danger-btn" onclick="confirmDelete">
+            <text class="confirm-btn-txt danger-btn-txt">删除</text>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import file from '@system.file'
+import storage from '@system.storage'
+import router from '@system.router'
+import prompt from '@system.prompt'
+import brightness from '@system.brightness'
+import { parseMarkdown } from '../../common/md.js'
+import { layoutDocument, VIEW_H, DOC_TOP, DOC_BOTTOM, BUFFER_PRESETS } from '../../common/layout.js'
+import { buildChapters, buildToc } from '../../common/chapters.js'
+import BUILTIN from '../../common/books/index.js'
+import {
+  FONT_MODES,
+  BRIGHT_PRESETS,
+  BRIGHT_PALETTES,
+  SCREEN_OFF_PRESETS,
+  KEY_FONT,
+  KEY_PREF,
+  KEY_BRIGHT,
+  KEY_SCREEN_OFF,
+  KEY_SHOW_CLOCK
+} from '../../common/prefs.js'
+
+const KEY_PROGRESS = 'md_progress'
+const KEY_POS = 'md_pos'
+const KEY_HIDDEN = 'md_hidden_builtin'
+const KEY_RECENT = 'md_recent'
+const BOOK_DIR = 'internal://files/books/'
+
+/** 滚动时进度条刷新节流（ms），避免每个滚动帧都触发界面刷新 */
+const PCT_THROTTLE_MS = 120
+
+/** 翻章阈值：宁大勿小，避免误触把章节翻过去 */
+const BOUNCE_OVER_TRIGGER = 100 // 触底后继续上拉的累计回弹距离（px）
+const OVER_RESET_MS = 1400
+const CROWN_TRIGGER = 42 // 触底后继续转动表冠的累计刻度（一周 360）
+const CROWN_RESET_MS = 1200
+/** 进入新章节后的翻章冷却时间 */
+const FLIP_COOLDOWN_MS = 900
+/** 进入新章节后多久才允许触底手势翻章 */
+const ARM_DELAY_MS = 800
+/**
+ * 切片挂载窗口：只挂载「视口缓冲范围」以及前后相邻的少量切片；
+ * 滚动离开后窗口整体平移，远端切片立即释放，避免节点长期累积导致内存不足重启。
+ */
+const MAX_MOUNT_UNITS = 24
+const MIN_PRELOAD_BACK_UNITS = 2
+const MIN_PRELOAD_FORWARD_UNITS = 4
+const MAX_PRELOAD_BACK_UNITS = 6
+const MAX_PRELOAD_FORWARD_UNITS = 10
+const WINDOW_EDGE_MARGIN = 2
+/** 窗口平移释放旧切片后，合并到滚动停顿再触发一次 GC，避免滚动中卡顿与频繁 GC */
+const GC_IDLE_DELAY = 600
+
+function clamp01(v) {
+  const n = Number(v)
+  if (isNaN(n)) return 0
+  if (n < 0) return 0
+  if (n > 1) return 1
+  return n
+}
+
+function clampInt(v, min, max) {
+  let n = parseInt(v, 10)
+  if (isNaN(n)) n = min
+  if (n < min) n = min
+  if (n > max) n = max
+  return n
+}
+
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n
+}
+
+export default {
+  protected: {
+    key: ''
+  },
+  private: {
+    title: '阅读',
+    status: 'loading',
+    errorMsg: '',
+    visibleBlocks: [],
+    padTop: 0,
+    padBottom: 0,
+    pct: 0,
+    panel: '',
+    toc: [],
+    tocFirst: false,
+    chapterLabel: '',
+    chapterCount: 0,
+    chapterNo: 0,
+    canDelete: false,
+    deleteDesc: '从手表移除这篇文档及阅读进度',
+    textColor: '#FFFFFF',
+    showClock: true,
+    nowTime: '00:00'
+  },
+
+  onInit() {
+    const self = this
+    this.rawBlocks = null
+    this.chapters = []
+    this.layout = null
+    this.book = null
+    this.progressMap = {}
+    this.posMap = {}
+    this.pref = { firstOpen: 'content', resume: 'resume', mode: 'chapter', buffer: 0 }
+    this.readMode = 'chapter'
+    this.bufferIdx = 0
+    this.bufAbove = 220
+    this.bufBelow = 400
+    this.recentMap = {}
+    this.deleted = false
+    this.gcTimer = null
+    this.fontIdx = 1
+    this.brightIdx = 0
+    this.textColor = BRIGHT_PRESETS[0].color
+    this.showClock = true
+    this.screenOffIdx = 0
+    this.screenTimer = null
+    this.screenKeepOn = false
+    this.lastScreenActivity = 0
+    this.updateClock()
+    this.clockTimer = setInterval(function () {
+      self.updateClock()
+    }, 10000)
+    this.chapterIdx = 0
+    this.hasNext = false
+    this.saveTimer = null
+    this.readFailed = false
+    this.retryCount = 0
+    this.winStart = -1
+    this.winEnd = -1
+    this.scrollDir = 0
+    this.scrollY = 0
+    this.lastScrollY = 0
+    this.lastPctAt = 0
+    this.hasShown = false
+    this.layoutVersion = 0
+    this.closePanelOnShow = false
+    // 触底翻章手势状态
+    this.resetFlipGesture()
+    this.flipLockUntil = 0
+    this.bottomArmedAt = 0
+    this.startLoad()
+  },
+  onShow() {
+    if (!this.hasShown) {
+      this.hasShown = true
+      return
+    }
+    if (this.closePanelOnShow) {
+      this.closePanelOnShow = false
+      if (this.panel === 'menu') this.closePanel()
+    }
+    // 从设置 / 同步页返回：刷新字号、明暗、息屏时长等设置
+    this.refreshSettings()
+    this.applyScreenTimeout(true)
+    const self = this
+    setTimeout(function () {
+      self.focusReader()
+    }, 160)
+  },
+  onHide() {
+    this.flushSave()
+    this.releaseScreenKeepOn()
+  },
+  onDestroy() {
+    if (this.clockTimer) {
+      clearInterval(this.clockTimer)
+      this.clockTimer = null
+    }
+    this.releaseScreenKeepOn()
+    this.flushSave()
+    if (this.gcTimer) {
+      clearTimeout(this.gcTimer)
+      this.gcTimer = null
+    }
+    // 退出阅读页立即释放当前排版与挂载节点引用，并主动回收一次
+    this.visibleBlocks = []
+    this.layout = null
+    this.rawBlocks = null
+    this.chapters = []
+    this.runGCNow()
+  },
+
+  runGCNow() {
+    if (typeof global !== 'undefined' && typeof global.runGC === 'function') {
+      try {
+        global.runGC()
+      } catch (e) {}
+    }
+  },
+
+  scheduleReleaseGC() {
+    if (this.gcTimer) return
+    const self = this
+    this.gcTimer = setTimeout(function () {
+      self.gcTimer = null
+      if (self.deleted) return
+      self.runGCNow()
+    }, GC_IDLE_DELAY)
+  },
+
+  updateClock() {
+    const d = new Date()
+    const t = pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+    if (t !== this.nowTime) this.nowTime = t
+  },
+
+  releaseScreenKeepOn() {
+    if (this.screenTimer) {
+      clearTimeout(this.screenTimer)
+      this.screenTimer = null
+    }
+    if (this.screenKeepOn) {
+      this.screenKeepOn = false
+      try {
+        if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+          brightness.setKeepScreenOn({ keepScreenOn: false })
+        }
+      } catch (e) {}
+    }
+  },
+
+  /** 按所选息屏时长设置常亮标记与 JS 空闲定时器；滚动时只重置 JS 定时器，不反复调用系统接口 */
+  applyScreenTimeout(force) {
+    if (this.screenTimer) {
+      clearTimeout(this.screenTimer)
+      this.screenTimer = null
+    }
+    const preset = SCREEN_OFF_PRESETS[this.screenOffIdx] || SCREEN_OFF_PRESETS[0]
+    if (!preset || !preset.ms || preset.ms <= 0) {
+      // 跟随系统：不常亮、不主动熄屏
+      if (this.screenKeepOn) {
+        this.screenKeepOn = false
+        try {
+          if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+            brightness.setKeepScreenOn({ keepScreenOn: false })
+          }
+        } catch (e) {}
+      }
+      return
+    }
+    if (!this.screenKeepOn) {
+      try {
+        if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+          brightness.setKeepScreenOn({ keepScreenOn: true })
+        }
+      } catch (e) {}
+      this.screenKeepOn = true
+    }
+    this.lastScreenActivity = Date.now()
+    this.scheduleScreenOff(preset.ms)
+    if (force) console.log('[阅读] 息屏时长已应用: ' + preset.name)
+  },
+
+  scheduleScreenOff(ms) {
+    if (this.screenTimer) clearTimeout(this.screenTimer)
+    const self = this
+    this.screenTimer = setTimeout(function () {
+      self.screenTimer = null
+      self.screenKeepOn = false
+      try {
+        if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+          brightness.setKeepScreenOn({ keepScreenOn: false })
+        }
+      } catch (e) {}
+      try {
+        if (brightness && typeof brightness.wakeScreenOn === 'function') {
+          brightness.wakeScreenOn({ screenOn: false })
+        }
+      } catch (e) {}
+      console.log('[阅读] 到达息屏时长，自动息屏')
+    }, ms)
+  },
+
+  /** 阅读/操作时重置 JS 空闲定时器（节流 300ms，避免每次滑动都重建定时器） */
+  markScreenActive() {
+    const preset = SCREEN_OFF_PRESETS[this.screenOffIdx] || SCREEN_OFF_PRESETS[0]
+    if (!preset || !preset.ms || preset.ms <= 0) return
+    if (!this.screenKeepOn) {
+      this.screenKeepOn = true
+      try {
+        if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+          brightness.setKeepScreenOn({ keepScreenOn: true })
+        }
+      } catch (e) {}
+    }
+    const now = Date.now()
+    if (this.screenTimer && now - this.lastScreenActivity < 300) return
+    this.lastScreenActivity = now
+    this.scheduleScreenOff(preset.ms)
+  },
+  onBackPress() {
+    if (this.panel === 'menu') {
+      this.closePanel()
+      return true
+    }
+    if (this.panel === 'confirmDelete') {
+      this.cancelDelete()
+      return true
+    }
+    if (this.panel === 'toc' && !this.tocFirst && this.status === 'ready') {
+      this.closePanel()
+      return true
+    }
+    this.flushSave()
+    return false
+  },
+
+  resolveBook() {
+    const key = String(this.key || '')
+    if (key.indexOf('builtin:') === 0) {
+      const id = key.slice(8)
+      for (let i = 0; i < BUILTIN.length; i++) {
+        if (String(BUILTIN[i].id) === id) {
+          return { key: key, id: id, title: BUILTIN[i].title, content: BUILTIN[i].content || '', builtin: true }
+        }
+      }
+      return null
+    }
+    if (key.indexOf('file:') === 0) {
+      const name = key.slice(5)
+      if (!name || name.indexOf('/') >= 0 || name.indexOf('..') >= 0) return null
+      return {
+        key: key,
+        title: name.replace(/\.(md|markdown)$/i, ''),
+        file: BOOK_DIR + name,
+        builtin: false
+      }
+    }
+    return null
+  },
+
+  startLoad() {
+    const self = this
+    const book = this.resolveBook()
+    if (!book) {
+      console.log('[阅读] 无效的文档标识 key=' + this.key)
+      this.title = '阅读'
+      this.errorMsg = '找不到这本书，请返回书架重试'
+      this.status = 'error'
+      return
+    }
+    this.book = book
+    this.title = book.title
+    console.log('[阅读] 开始加载 ' + book.key + '（' + (book.builtin ? '内置' : book.file) + '）')
+
+    const data = {
+      fontIdx: 1,
+      brightIdx: 0,
+      firstOpen: 'content',
+      resumeMode: 'resume',
+      mode: 'chapter',
+      bufferIdx: 0,
+      screenOffIdx: 0,
+      showClock: true,
+      progressMap: {},
+      posMap: {},
+      recentMap: {},
+      text: ''
+    }
+    let pending = 9
+    const done = function () {
+      pending--
+      if (pending <= 0) self.finishLoad(data)
+    }
+
+    // 1) 字号
+    storage.get({
+      key: KEY_FONT,
+      default: '1',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < FONT_MODES.length) data.fontIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 1.5) 字体明暗
+    storage.get({
+      key: KEY_BRIGHT,
+      default: '0',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < BRIGHT_PRESETS.length) data.brightIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 1.6) 阅读页顶部时间显示开关
+    storage.get({
+      key: KEY_SHOW_CLOCK,
+      default: '1',
+      success: function (d) {
+        data.showClock = String(d) !== '0'
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 1.7) 息屏时长预设
+    storage.get({
+      key: KEY_SCREEN_OFF,
+      default: '0',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < SCREEN_OFF_PRESETS.length) data.screenOffIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 2) 阅读方式偏好
+    storage.get({
+      key: KEY_PREF,
+      default: '{}',
+      success: function (d) {
+        let p = {}
+        try {
+          p = JSON.parse(d || '{}')
+        } catch (e) {
+          p = {}
+        }
+        if (p && (p.firstOpen === 'toc' || p.firstOpen === 'content')) data.firstOpen = p.firstOpen
+        if (p && (p.resume === 'restart' || p.resume === 'resume')) data.resumeMode = p.resume
+        if (p && (p.mode === 'flat' || p.mode === 'chapter')) data.mode = p.mode
+        const bi = p ? parseInt(p.buffer, 10) : NaN
+        if (!isNaN(bi) && bi >= 0 && bi < BUFFER_PRESETS.length) data.bufferIdx = bi
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 3) 书架用的总进度
+    storage.get({
+      key: KEY_PROGRESS,
+      default: '{}',
+      success: function (d) {
+        let map = {}
+        try {
+          map = JSON.parse(d || '{}')
+        } catch (e) {
+          map = {}
+        }
+        data.progressMap = map || {}
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 4) 章节级精确位置
+    storage.get({
+      key: KEY_POS,
+      default: '{}',
+      success: function (d) {
+        let map = {}
+        try {
+          map = JSON.parse(d || '{}')
+        } catch (e) {
+          map = {}
+        }
+        data.posMap = map || {}
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 4.5) 最近阅读时间（主页按「最近阅读」排序用）
+    storage.get({
+      key: KEY_RECENT,
+      default: '{}',
+      success: function (d) {
+        let map = {}
+        try {
+          map = JSON.parse(d || '{}')
+        } catch (e) {
+          map = {}
+        }
+        data.recentMap = map || {}
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+
+    // 5) 正文
+    if (book.builtin) {
+      data.text = book.content || ''
+      console.log('[阅读] 内置文档读取成功，字符数=' + data.text.length)
+      done()
+    } else {
+      file.readText({
+        uri: book.file,
+        success: function (res) {
+          data.text = (res && res.text) || ''
+          console.log('[阅读] 读取成功，字符数=' + data.text.length)
+          done()
+        },
+        fail: function (res, code) {
+          console.log('[阅读] 读取失败 code=' + code)
+          self.readFailed = true
+          self.errorMsg = '读取文档失败（错误码 ' + code + '），可能文件已被删除'
+          self.status = 'error'
+          done()
+        }
+      })
+    }
+  },
+
+  finishLoad(data) {
+    if (this.readFailed) return
+    const raw = data.text || ''
+    if (!raw.trim()) {
+      this.errorMsg = '文档里没有文字'
+      this.status = 'empty'
+      return
+    }
+    const t0 = Date.now()
+    this.rawBlocks = parseMarkdown(raw)
+    this.chapters = buildChapters(this.rawBlocks)
+    this.chapterCount = this.chapters.length
+    this.fontIdx = data.fontIdx
+    this.brightIdx = clampInt(data.brightIdx, 0, BRIGHT_PRESETS.length - 1)
+    this.textColor = BRIGHT_PRESETS[this.brightIdx].color
+    this.showClock = data.showClock !== false
+    this.screenOffIdx = clampInt(data.screenOffIdx, 0, SCREEN_OFF_PRESETS.length - 1)
+    this.progressMap = data.progressMap || {}
+    this.posMap = data.posMap || {}
+    this.readMode = data.mode === 'flat' ? 'flat' : 'chapter'
+    this.bufferIdx = clampInt(data.bufferIdx, 0, BUFFER_PRESETS.length - 1)
+    this.applyBufferPreset()
+    this.deleted = false
+    this.canDelete = true
+    this.deleteDesc = this.book && this.book.builtin
+      ? '从书架移除这篇内置文档及进度，可在「阅读设置」里恢复'
+      : '从手表移除这篇同步文档及阅读进度，删除后无法恢复'
+    this.recentMap = data.recentMap || {}
+    this.touchRecent()
+    this.applyScreenTimeout(true)
+    this.pref = {
+      firstOpen: data.firstOpen,
+      resume: data.resumeMode,
+      mode: this.readMode,
+      buffer: this.bufferIdx
+    }
+    const n = this.chapters.length
+    console.log('[阅读] 解析完成: ' + this.rawBlocks.length + ' 个块，切分为 ' + n + ' 章，模式=' + this.readMode + '，缓存档位=' + this.bufferIdx + '，耗时 ' + (Date.now() - t0) + 'ms')
+
+    const key = this.book.key
+    const savedGlobal = clamp01(Number(this.progressMap[key]) || 0)
+    const savedPos = this.posMap[key]
+    let hasSaved = savedGlobal > 0.001
+    if (savedPos && ((typeof savedPos.c === 'number' && !isNaN(savedPos.c)) || typeof savedPos.g === 'number')) {
+      hasSaved = true
+    }
+
+    if (!hasSaved && this.pref.firstOpen === 'toc') {
+      console.log('[阅读] 首次打开，按设置先显示目录')
+      this.status = 'toc'
+      this.panel = 'toc'
+      this.tocFirst = true
+      this.chapterLabel = '共 ' + n + ' 章'
+      this.chapterNo = 0
+      this.updateToc(-1)
+      const self = this
+      setTimeout(function () {
+        self.focusElement('tocScroll')
+      }, 80)
+      return
+    }
+
+    // 平铺阅读：整篇排版，用比例或章节锚点恢复位置
+    if (this.readMode === 'flat') {
+      let startRatio = 0
+      let jumpChapter = -1
+      let jumpRatio = 0
+      if (hasSaved && this.pref.resume !== 'restart') {
+        if (savedPos && savedPos.flat && typeof savedPos.g === 'number') {
+          startRatio = clamp01(savedPos.g)
+        } else if (savedPos && typeof savedPos.c === 'number' && !isNaN(savedPos.c)) {
+          jumpChapter = clampInt(savedPos.c, 0, n - 1)
+          jumpRatio = clamp01(Number(savedPos.r) || 0)
+        } else {
+          startRatio = savedGlobal
+        }
+      }
+      console.log('[阅读] 起始方式：平铺阅读，总进度约 ' + Math.round(startRatio * 100) + '%')
+      this.renderFlat(startRatio, jumpChapter, jumpRatio)
+      this.persistProgress()
+      return
+    }
+
+    // 分章阅读
+    let idx = 0
+    let ratio = 0
+    if (hasSaved && this.pref.resume !== 'restart') {
+      if (savedPos && !savedPos.flat && typeof savedPos.c === 'number' && !isNaN(savedPos.c)) {
+        idx = clampInt(savedPos.c, 0, n - 1)
+        ratio = clamp01(Number(savedPos.r) || 0)
+      } else {
+        // 兼容旧版只有总进度 / 平铺进度的情况：按比例折算章节
+        const g = savedGlobal
+        idx = Math.min(n - 1, Math.floor(g * n))
+        ratio = clamp01(g * n - idx)
+      }
+    }
+
+    console.log('[阅读] 起始位置：' + this.chapterLabelFor(idx) + '，章内 ' + Math.round(ratio * 100) + '%')
+    this.renderChapter(idx, ratio)
+    this.persistProgress()
+  },
+
+  applyBufferPreset() {
+    const preset = BUFFER_PRESETS[this.bufferIdx] || BUFFER_PRESETS[0]
+    this.bufAbove = preset.above
+    this.bufBelow = preset.below
+  },
+
+  touchRecent() {
+    if (!this.book) return
+    const map = this.recentMap || {}
+    map[this.book.key] = Date.now()
+    this.recentMap = map
+    storage.set({
+      key: KEY_RECENT,
+      value: JSON.stringify(map),
+      fail: function (data, code) {
+        console.log('[阅读] 保存最近阅读时间失败 code=' + code)
+      }
+    })
+  },
+
+  chapterLabelFor(idx) {
+    const ch = this.chapters && this.chapters[idx]
+    if (!ch) return ''
+    let label = (ch.num ? ch.num + ' · ' : '') + ch.title
+    if (this.readMode === 'flat') label += ' · 平铺'
+    return label
+  },
+
+  /** 当前整本书的阅读比例（分章 = (章 + 章内比例) / 总章数；平铺 = 全文比例） */
+  currentGlobalRatio() {
+    if (!this.chapters || !this.chapters.length || !this.layout) return 0
+    const max = this.maxScroll()
+    if (this.readMode === 'flat') return clamp01(max > 0 ? this.scrollY / max : 1)
+    const r = max > 0 ? clamp01(this.scrollY / max) : 1
+    return clamp01((this.chapterIdx + r) / this.chapters.length)
+  },
+
+  /** 平铺排版中某章起点对应的滚动位置 */
+  chapterTopInFlat(idx) {
+    if (!this.layout || !this.chapters) return 0
+    const ch = this.chapters[idx]
+    if (!ch) return 0
+    const pos = this.layout.blockPos
+    let top = 0
+    if (pos && ch.startBlock < pos.length) top = pos[ch.startBlock]
+    return Math.max(0, Math.min(this.maxScroll(), Math.round(top)))
+  },
+
+  /** 平铺模式：根据滚动位置更新「当前章节」和目录高亮（只在跨章时更新界面） */
+  syncFlatChapter(y, force) {
+    if (this.readMode !== 'flat' || !this.chapters || !this.chapters.length) return
+    const n = this.chapters.length
+    const pos = this.layout && this.layout.blockPos
+    let idx = 0
+    if (pos) {
+      for (let i = 0; i < n; i++) {
+        const sb = this.chapters[i].startBlock
+        const p = sb >= 0 && sb < pos.length ? pos[sb] : 0
+        if (y + 16 >= p) idx = i
+        else break
+      }
+    } else {
+      const max = this.maxScroll()
+      idx = Math.min(n - 1, Math.floor((max > 0 ? clamp01(y / max) : 0) * n))
+    }
+    if (!force && idx === this.chapterIdx) return
+    this.chapterIdx = idx
+    this.chapterNo = idx + 1
+    this.chapterCount = n
+    this.chapterLabel = this.chapterLabelFor(idx)
+    this.updateToc(idx)
+  },
+
+  /**
+   * 把明暗档位对应的彩色类名直接写进排版数据的 class 字段：
+   * 彩色文字（链接 / 行内代码 / 列表标记）保留色相并逐档变暗，模板仍只做单次 class 绑定。
+   */
+  applyBrightToLayout(layout) {
+    if (!layout || !layout.units) return
+    const idx = clampInt(this.brightIdx, 0, BRIGHT_PALETTES.length - 1)
+    const units = layout.units
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]
+      if (u.marker) {
+        if (u.mkBaseCls === undefined) u.mkBaseCls = u.mkCls || ''
+        const done = u.mkBaseCls.indexOf('mk-done') >= 0
+        u.mkCls = u.mkBaseCls + ' ' + (done ? 'mgc' : 'mkc') + idx
+      }
+      if (u.lines) {
+        for (let li = 0; li < u.lines.length; li++) {
+          const segs = u.lines[li].segs
+          if (!segs) continue
+          for (let si = 0; si < segs.length; si++) {
+            const seg = segs[si]
+            if (seg._baseCls === undefined) seg._baseCls = seg.cls || ''
+            const base = seg._baseCls
+            const padded = ' ' + base + ' '
+            if (base) {
+              if (padded.indexOf(' sc ') >= 0) seg.cls = base + ' scb' + idx
+              else if (padded.indexOf(' slink ') >= 0) seg.cls = base + ' slinkb' + idx
+              else seg.cls = base
+            }
+          }
+        }
+      }
+    }
+  },
+
+  /** 平铺模式：排版整篇文档，按比例或章节锚点定位 */
+  renderFlat(ratio, jumpChapter, jumpRatio) {
+    const mode = FONT_MODES[this.fontIdx] || FONT_MODES[1]
+    const t0 = Date.now()
+    const layout = layoutDocument(this.rawBlocks || [], mode.scale, { endMode: 'end' })
+    this.applyBrightToLayout(layout)
+    console.log('[阅读] 平铺排版整篇: ' + layout.units.length + ' 单元，高 ' + layout.totalH + 'px，耗时 ' + (Date.now() - t0) + 'ms')
+    this.readMode = 'flat'
+    this.layout = layout
+    this.layoutVersion++
+    this.hasNext = false
+    this.status = 'ready'
+    this.panel = ''
+    this.tocFirst = false
+
+    let top = 0
+    if (typeof jumpChapter === 'number' && jumpChapter >= 0) {
+      const start = this.chapterTopInFlat(jumpChapter)
+      let end = start + 900
+      if (this.chapters && jumpChapter + 1 < this.chapters.length) {
+        end = Math.max(start + 200, this.chapterTopInFlat(jumpChapter + 1))
+      }
+      top = Math.round(start + clamp01(jumpRatio) * (end - start))
+    } else {
+      top = Math.round(clamp01(ratio) * this.maxScroll())
+    }
+    top = Math.max(0, Math.min(this.maxScroll(), top))
+
+    this.retryCount = 0
+    this.scrollDir = 0
+    this.scrollY = top
+    this.lastScrollY = top
+    this.winStart = -1
+    this.winEnd = -1
+    this.resetFlipGesture()
+    const now = Date.now()
+    this.flipLockUntil = now + FLIP_COOLDOWN_MS
+    this.bottomArmedAt = now + ARM_DELAY_MS
+    this.syncFlatChapter(top, true)
+    this.applyWindow(top, true)
+    this.updatePct(top)
+
+    const self = this
+    setTimeout(function () {
+      self.restorePosition(top)
+    }, 50)
+  },
+
+  /** 平铺模式：跳到指定章节的目录锚点 */
+  jumpFlatChapter(idx) {
+    if (!this.layout || !this.chapters || !this.chapters[idx]) return
+    const top = this.chapterTopInFlat(idx)
+    console.log('[阅读] 目录跳转（平铺）-> ' + this.chapterLabelFor(idx) + ' top=' + top)
+    this.panel = ''
+    this.tocFirst = false
+    this.retryCount = 0
+    this.scrollDir = 0
+    this.scrollY = top
+    this.lastScrollY = top
+    this.winStart = -1
+    this.winEnd = -1
+    this.bottomArmedAt = Date.now() + 500
+    this.syncFlatChapter(top, true)
+    this.applyWindow(top, true)
+    this.updatePct(top)
+    const self = this
+    setTimeout(function () {
+      self.restorePosition(top)
+    }, 50)
+    this.persistProgress()
+  },
+
+  updateToc(currentIdx) {
+    this.toc = buildToc(this.chapters || [], currentIdx)
+  },
+
+  /** 当前章排版 + 应用滚动位置（只保留当前章排版，切章即释放上一章） */
+  renderChapter(idx, ratio) {
+    const chapters = this.chapters || []
+    const n = chapters.length
+    if (!n) return
+    idx = clampInt(idx, 0, n - 1)
+    const ch = chapters[idx]
+    const isLast = idx === n - 1
+    // 先断开旧排版引用，避免新旧两章排版同时常驻内存
+    this.layout = null
+    const mode = FONT_MODES[this.fontIdx] || FONT_MODES[1]
+    const t0 = Date.now()
+    const layout = layoutDocument(ch.blocks || [], mode.scale, {
+      endMode: 'chapter',
+      isLast: isLast,
+      nextTitle: isLast ? '' : chapters[idx + 1].title
+    })
+    this.applyBrightToLayout(layout)
+    console.log('[阅读] 排版 ' + (idx + 1) + '/' + n + '「' + ch.title + '」: ' + layout.units.length + ' 单元，高 ' + layout.totalH + 'px，耗时 ' + (Date.now() - t0) + 'ms')
+
+    this.readMode = 'chapter'
+    this.chapterIdx = idx
+    this.layout = layout
+    this.layoutVersion++
+    this.hasNext = !isLast
+    this.status = 'ready'
+    this.panel = ''
+    this.tocFirst = false
+    this.chapterNo = idx + 1
+    this.chapterCount = n
+    this.chapterLabel = this.chapterLabelFor(idx)
+    this.updateToc(idx)
+
+    const r = clamp01(ratio)
+    const top = Math.round(r * this.maxScroll())
+    this.retryCount = 0
+    this.scrollDir = 0
+    this.scrollY = top
+    this.lastScrollY = top
+    this.winStart = -1
+    this.winEnd = -1
+    this.resetFlipGesture()
+    const now = Date.now()
+    this.flipLockUntil = now + FLIP_COOLDOWN_MS
+    this.bottomArmedAt = now + ARM_DELAY_MS
+    this.applyWindow(top, true)
+    this.updatePct(top)
+    this.scheduleReleaseGC()
+    this.applyScreenTimeout(true)
+
+    const self = this
+    setTimeout(function () {
+      self.restorePosition(top)
+    }, 50)
+  },
+
+  isLastChapter() {
+    if (this.readMode === 'flat') return true
+    return !this.chapters || !this.chapters.length || this.chapterIdx >= this.chapters.length - 1
+  },
+
+  resetFlipGesture() {
+    this.crownAccum = 0
+    this.lastCrownAt = 0
+    this.lastCrownSign = 0
+    this.overAccum = 0
+    this.maxOver = 0
+    this.lastOverAt = 0
+  },
+
+  /** 当前排版下的最大可滚动距离 */
+  maxScroll() {
+    if (!this.layout) return 0
+    return Math.max(0, this.layout.totalH - VIEW_H)
+  },
+
+  /** 二分查找：第一个「底边 > y」的单元下标 */
+  findFirstVisible(y) {
+    const ends = this.layout.ends
+    let lo = 0
+    let hi = ends.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (ends[mid] > y) hi = mid
+      else lo = mid + 1
+    }
+    return lo
+  },
+
+  /** 设置当前挂载的单元区间 [ns, ne)，并同步上下占位高度（总高度严格守恒） */
+  setVisibleRange(ns, ne, force) {
+    const layout = this.layout
+    if (!layout) return
+    const n = layout.units.length
+    if (!n) return
+    ns = Math.max(0, Math.min(n - 1, ns))
+    ne = Math.max(ns + 1, Math.min(n, ne))
+    if (!force && ns === this.winStart && ne === this.winEnd) return
+    this.winStart = ns
+    this.winEnd = ne
+    this.visibleBlocks = layout.units.slice(ns, ne)
+    this.padTop = DOC_TOP + layout.cum[ns]
+    this.padBottom = (layout.cum[n] - layout.cum[ne]) + DOC_BOTTOM
+  },
+
+  /**
+   * 按「核心范围 + 前后相邻切片」挂载窗口，并强制不超过上限。
+   * 顺滑方向（dir）会把剩余窗口容量优先分给前进方向做预加载，减少窗口平移次数。
+   */
+  mountWindow(coreBack, coreAhead, dir) {
+    const layout = this.layout
+    if (!layout) return
+    const n = layout.units.length
+    const coreLen = coreAhead - coreBack
+    const slack = Math.max(0, MAX_MOUNT_UNITS - coreLen)
+    let back = Math.min(MIN_PRELOAD_BACK_UNITS, slack)
+    let ahead = Math.min(MIN_PRELOAD_FORWARD_UNITS, Math.max(0, slack - back))
+    let remain = slack - back - ahead
+    if (remain > 0) {
+      if (dir < 0) {
+        const addBack = Math.min(remain, MAX_PRELOAD_BACK_UNITS - back)
+        back += addBack
+        remain -= addBack
+        ahead += Math.min(remain, MAX_PRELOAD_FORWARD_UNITS - ahead)
+      } else {
+        const addAhead = Math.min(remain, MAX_PRELOAD_FORWARD_UNITS - ahead)
+        ahead += addAhead
+        remain -= addAhead
+        back += Math.min(remain, MAX_PRELOAD_BACK_UNITS - back)
+      }
+    }
+    let ns = Math.max(0, coreBack - back)
+    let ne = Math.min(n, coreAhead + ahead)
+    if (ne - ns > MAX_MOUNT_UNITS) {
+      ns = Math.max(0, coreBack - 1)
+      ne = Math.min(n, ns + MAX_MOUNT_UNITS)
+      if (ne - ns < MAX_MOUNT_UNITS) ns = Math.max(0, ne - MAX_MOUNT_UNITS)
+    }
+    if (ns === this.winStart && ne === this.winEnd) return
+    this.setVisibleRange(ns, ne, true)
+    // 窗口平移已释放远端切片，等滚动停顿后合并回收一次旧数组/旧节点
+    this.scheduleReleaseGC()
+  },
+
+  applyWindow(y, force) {
+    const layout = this.layout
+    if (!layout) return
+    const n = layout.units.length
+    if (!n) return
+    // 实际视口范围
+    let vs = this.findFirstVisible(Math.max(0, y))
+    let ve = this.findFirstVisible(y + VIEW_H)
+    if (vs >= n) vs = n - 1
+    if (ve <= vs) ve = vs + 1
+    if (ve > n) ve = n
+    // 视口上下缓冲范围
+    let bs = this.findFirstVisible(Math.max(0, y - this.bufAbove))
+    let be = this.findFirstVisible(y + VIEW_H + this.bufBelow)
+    if (bs >= n) bs = n - 1
+    if (be <= bs) be = bs + 1
+    if (be > n) be = n
+
+    const oldStart = this.winStart
+    const oldEnd = this.winEnd
+    if (force || oldStart < 0 || oldEnd <= oldStart) {
+      this.mountWindow(bs, be, 0)
+      return
+    }
+    // 整章/整篇短到窗口已覆盖全部单元：不再更新
+    if (oldStart <= 0 && oldEnd >= n && bs <= 0 && be >= n) return
+    // 缓冲范围过大（超大缓存档）时退回按实际视口挂载，确保窗口有界
+    const maxCore = MAX_MOUNT_UNITS - MIN_PRELOAD_BACK_UNITS - MIN_PRELOAD_FORWARD_UNITS
+    let coreBack = bs
+    let coreAhead = be
+    if (be - bs > maxCore) {
+      coreBack = vs
+      coreAhead = ve
+    }
+    const backTrigger = oldStart > 0 ? oldStart + WINDOW_EDGE_MARGIN : 0
+    const fwdTrigger = oldEnd < n ? oldEnd - WINDOW_EDGE_MARGIN : n
+    const needBack = coreBack < backTrigger
+    const needFwd = coreAhead > fwdTrigger
+    if (!needBack && !needFwd) return
+    // 滑动窗口：挂载当前缓冲范围与相邻切片，同时释放窗口外的远端切片
+    this.mountWindow(coreBack, coreAhead, this.scrollDir || 0)
+  },
+
+  restorePosition(top) {
+    if (this.status !== 'ready' || !this.layout || this.panel !== '') return
+    const self = this
+    const version = this.layoutVersion
+    let el = null
+    try {
+      el = this.$element('readerScroll')
+    } catch (e) {}
+    if (!el || !el.scrollTo) {
+      if (this.retryCount < 3) {
+        this.retryCount++
+        setTimeout(function () {
+          self.restorePosition(top)
+        }, 120)
+      } else {
+        console.log('[阅读] 无法获取滚动容器，跳过定位')
+      }
+      return
+    }
+    try {
+      el.scrollTo({ top: top, left: 0, behavior: 'instant' })
+    } catch (e) {
+      console.log('[阅读] scrollTo 异常: ' + (e && e.message ? e.message : e))
+    }
+    this.scrollY = top
+    this.lastScrollY = top
+    this.applyWindow(top, false)
+    this.updatePct(top)
+    this.focusReader()
+
+    // 界面首次布局可能尚未撑开总高度，稍后再校正一次
+    if (this.retryCount < 2) {
+      this.retryCount++
+      setTimeout(function () {
+        if (self.status !== 'ready' || !self.layout || self.panel !== '') return
+        if (self.layoutVersion !== version) return
+        const want = Math.min(top, self.maxScroll())
+        if (Math.abs(self.scrollY - want) > 8) self.restorePosition(want)
+      }, 220)
+    }
+  },
+
+  focusElement(id) {
+    try {
+      const el = this.$element(id)
+      if (el && typeof el.requestFocus === 'function') el.requestFocus(true)
+    } catch (e) {}
+  },
+
+  focusReader() {
+    if (this.panel === '' && this.status === 'ready') this.focusElement('readerScroll')
+  },
+
+  onScroll(e) {
+    if (this.status !== 'ready' || !this.layout || this.panel !== '') return
+    const y = Number(e && e.scrollY) || 0
+    if (isNaN(y)) return
+    const now = Date.now()
+    const max = this.maxScroll()
+    this.markScreenActive()
+
+    // 离开触底区域：清空表冠/继续上滑的累计量，避免误翻
+    if (y < max - 4) {
+      this.crownAccum = 0
+      if (y < max - 90) {
+        this.overAccum = 0
+        this.maxOver = 0
+      }
+    }
+
+    // 回弹超出底部（bounces=true）：继续上拉累计距离超过阈值才翻到下一章
+    if (max > 0 && y > max + 0.5 && !this.isLastChapter()) {
+      if (now >= this.bottomArmedAt && now >= this.flipLockUntil) {
+        if (now - this.lastOverAt > OVER_RESET_MS) {
+          this.overAccum = 0
+          this.maxOver = 0
+        }
+        const over = y - max
+        if (over > this.maxOver) {
+          this.overAccum += over - this.maxOver
+          this.maxOver = over
+        }
+        this.lastOverAt = now
+        if (this.overAccum >= BOUNCE_OVER_TRIGGER) {
+          console.log('[阅读] 触底继续上滑翻章，累计超出=' + Math.round(this.overAccum) + 'px')
+          this.resetFlipGesture()
+          this.nextChapter('pull')
+          return
+        }
+      }
+    }
+
+    if (y > this.lastScrollY + 0.5) this.scrollDir = 1
+    else if (y < this.lastScrollY - 0.5) this.scrollDir = -1
+    this.lastScrollY = y
+    this.scrollY = y
+    if (this.readMode === 'flat') this.syncFlatChapter(y, false)
+    this.applyWindow(y, false)
+    if (now - this.lastPctAt >= PCT_THROTTLE_MS) {
+      this.lastPctAt = now
+      this.updatePct(y)
+    }
+    this.scheduleSave()
+  },
+
+  onCrown(e) {
+    if (this.status !== 'ready' || !this.layout || this.panel !== '') return
+    const now = Date.now()
+    const delta = Number(e && e.delta) || 0
+    if (!delta || isNaN(delta)) return
+    this.markScreenActive()
+    const sign = delta > 0 ? 1 : -1
+    if (this.lastCrownSign !== 0 && sign !== this.lastCrownSign) {
+      this.crownAccum = 0
+    }
+    this.lastCrownSign = sign
+    if (this.isLastChapter()) return
+    if (now < this.bottomArmedAt || now < this.flipLockUntil) return
+    const max = this.maxScroll()
+    const atBottom = max <= 0 ? true : this.scrollY >= max - 3
+    if (!atBottom) {
+      this.crownAccum = 0
+      return
+    }
+    if (now - this.lastCrownAt > CROWN_RESET_MS) this.crownAccum = 0
+    this.crownAccum += Math.abs(delta)
+    this.lastCrownAt = now
+    if (this.crownAccum >= CROWN_TRIGGER) {
+      console.log('[阅读] 触底继续转动表冠翻章，累计刻度=' + Math.round(this.crownAccum))
+      this.resetFlipGesture()
+      this.nextChapter('crown')
+    }
+  },
+
+  nextChapter(reason) {
+    if (this.readMode === 'flat') return
+    if (!this.chapters || this.chapters.length < 2) return
+    if (this.chapterIdx >= this.chapters.length - 1) return
+    if (Date.now() < this.flipLockUntil) return
+    const target = this.chapterIdx + 1
+    console.log('[阅读] 进入下一章 ' + (target + 1) + '/' + this.chapters.length + '，方式=' + reason)
+    this.renderChapter(target, 0)
+    this.persistProgress()
+  },
+
+  onEndTap() {
+    if (this.readMode === 'flat') return
+    if (this.hasNext) this.nextChapter('button')
+    else this.openToc()
+  },
+
+  openMenu() {
+    if (this.status !== 'ready' || !this.layout) return
+    this.markScreenActive()
+    this.panel = 'menu'
+  },
+
+  openToc() {
+    if (this.status !== 'ready' || !this.layout) return
+    this.markScreenActive()
+    this.panel = 'toc'
+    this.tocFirst = false
+    this.updateToc(this.chapterIdx)
+    const self = this
+    setTimeout(function () {
+      self.scrollTocToCurrent()
+      self.focusElement('tocScroll')
+    }, 80)
+  },
+
+  scrollTocToCurrent() {
+    if (this.chapterIdx < 0) return
+    try {
+      const el = this.$element('tocScroll')
+      if (el && el.scrollTo) {
+        const top = Math.max(0, (this.chapterIdx - 1) * 76)
+        el.scrollTo({ top: top, left: 0, behavior: 'instant' })
+      }
+    } catch (e) {}
+  },
+
+  tapToc(idx) {
+    if (this.status !== 'ready' && this.status !== 'toc') return
+    const i = parseInt(idx, 10)
+    if (isNaN(i) || i < 0 || i >= this.chapters.length) return
+    this.markScreenActive()
+    if (this.readMode === 'flat') {
+      if (this.status === 'ready' && this.layout) {
+        this.jumpFlatChapter(i)
+        return
+      }
+      // 首次打开目录模式下选择章节：先排版整篇再定位到该章
+      console.log('[阅读] 目录选择（平铺首次）-> 第 ' + (i + 1) + ' 章「' + this.chapters[i].title + '」')
+      this.renderFlat(0, i, 0)
+      this.persistProgress()
+      return
+    }
+    console.log('[阅读] 目录跳转 -> ' + this.chapterLabelFor(i))
+    this.renderChapter(i, 0)
+    this.persistProgress()
+  },
+
+  tocBack() {
+    if (this.tocFirst || this.status === 'toc') {
+      this.goBack()
+      return
+    }
+    this.closePanel()
+  },
+
+  closePanel() {
+    if (this.panel === '') return
+    this.markScreenActive()
+    this.panel = ''
+    this.tocFirst = false
+    if (this.status === 'ready' && this.layout) {
+      const y = this.scrollY
+      const version = this.layoutVersion
+      this.retryCount = 0
+      this.bottomArmedAt = Date.now() + 500
+      const self = this
+      setTimeout(function () {
+        if (self.layoutVersion !== version) return
+        self.restorePosition(y)
+      }, 50)
+    }
+  },
+
+  openSettings() {
+    console.log('[阅读] 打开设置页')
+    // 保持菜单面板挂起主滚动区，返回阅读页时再 closePanel 精确恢复位置
+    this.closePanelOnShow = true
+    router.push({ uri: '/pages/settings' })
+  },
+
+  refreshSettings() {
+    if (!this.book || !this.chapters || !this.chapters.length) return
+    const self = this
+    const info = {
+      fontIdx: this.fontIdx,
+      brightIdx: this.brightIdx,
+      showClock: this.showClock,
+      screenOffIdx: this.screenOffIdx,
+      pref: null
+    }
+    let pending = 5
+    const done = function () {
+      pending--
+      if (pending <= 0) self.applySettingsRefresh(info)
+    }
+    storage.get({
+      key: KEY_FONT,
+      default: String(this.fontIdx),
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < FONT_MODES.length) info.fontIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_BRIGHT,
+      default: String(this.brightIdx),
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < BRIGHT_PRESETS.length) info.brightIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_SHOW_CLOCK,
+      default: this.showClock ? '1' : '0',
+      success: function (d) {
+        info.showClock = String(d) !== '0'
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_SCREEN_OFF,
+      default: String(this.screenOffIdx),
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < SCREEN_OFF_PRESETS.length) info.screenOffIdx = idx
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_PREF,
+      default: '{}',
+      success: function (d) {
+        try {
+          info.pref = JSON.parse(d || '{}')
+        } catch (e) {
+          info.pref = {}
+        }
+        done()
+      },
+      fail: function () {
+        info.pref = {}
+        done()
+      }
+    })
+  },
+
+  /** 从设置页返回后，应用字号 / 明暗 / 时间显示 / 息屏时长 / 阅读模式 / 滚动缓存的变化 */
+  applySettingsRefresh(info) {
+    const oldFont = this.fontIdx
+    const oldBright = this.brightIdx
+    const oldShowClock = this.showClock
+    const oldScreenOff = this.screenOffIdx
+    const oldMode = this.readMode
+    let newMode = oldMode
+    let newBuffer = this.bufferIdx
+    if (info.pref) {
+      if (info.pref.mode === 'flat' || info.pref.mode === 'chapter') newMode = info.pref.mode
+      const bi = parseInt(info.pref.buffer, 10)
+      if (!isNaN(bi) && bi >= 0 && bi < BUFFER_PRESETS.length) newBuffer = bi
+    }
+    const fontChanged = info.fontIdx !== oldFont
+    const brightChanged = info.brightIdx !== oldBright
+    const clockChanged = info.showClock !== oldShowClock
+    const screenChanged = info.screenOffIdx !== oldScreenOff
+    const modeChanged = newMode !== oldMode
+    const bufferChanged = newBuffer !== this.bufferIdx
+    this.fontIdx = info.fontIdx
+    this.brightIdx = info.brightIdx
+    this.textColor = BRIGHT_PRESETS[this.brightIdx].color
+    this.showClock = !!info.showClock
+    this.screenOffIdx = info.screenOffIdx
+    this.bufferIdx = newBuffer
+    this.applyBufferPreset()
+    if (brightChanged) {
+      console.log('[阅读] 字体明暗 -> 档位 ' + this.brightIdx + '（' + this.textColor + '）')
+      if (this.layout) {
+        this.applyBrightToLayout(this.layout)
+        if (this.winStart >= 0 && this.winEnd > this.winStart) {
+          this.setVisibleRange(this.winStart, this.winEnd, true)
+        }
+      }
+    }
+    if (clockChanged) console.log('[阅读] 顶部时间显示 -> ' + (this.showClock ? '开' : '关'))
+    if (screenChanged) {
+      const sp = SCREEN_OFF_PRESETS[this.screenOffIdx] || SCREEN_OFF_PRESETS[0]
+      console.log('[阅读] 息屏时长 -> ' + sp.name)
+      this.applyScreenTimeout(true)
+    }
+    if (this.status !== 'ready' || !this.layout || this.panel !== '' || !this.chapters || !this.chapters.length) return
+
+    if (modeChanged) {
+      const g = this.currentGlobalRatio()
+      console.log('[阅读] 阅读模式切换 -> ' + newMode + '，保持总进度约 ' + Math.round(g * 100) + '%')
+      this.readMode = newMode
+      if (newMode === 'flat') {
+        this.renderFlat(g)
+      } else {
+        const n = this.chapters.length
+        const idx = clampInt(Math.floor(g * n), 0, n - 1)
+        const r = clamp01(g * n - idx)
+        this.renderChapter(idx, r)
+      }
+      this.persistProgress()
+      return
+    }
+
+    if (fontChanged) {
+      const g = this.currentGlobalRatio()
+      console.log('[阅读] 字号变更 -> 档位 ' + this.fontIdx + '，重新排版')
+      if (this.readMode === 'flat') {
+        this.renderFlat(g)
+      } else {
+        const max = this.maxScroll()
+        const ratio = max > 0 ? clamp01(this.scrollY / max) : 1
+        this.renderChapter(this.chapterIdx, ratio)
+      }
+      return
+    }
+
+    if (bufferChanged) {
+      console.log('[阅读] 滚动缓存档位 -> ' + this.bufferIdx + '（上 ' + this.bufAbove + ' / 下 ' + this.bufBelow + '）')
+      this.winStart = -1
+      this.winEnd = -1
+      this.applyWindow(this.scrollY, true)
+    }
+  },
+
+  updatePct(y) {
+    if (!this.layout || !this.chapters || !this.chapters.length) return
+    const max = this.maxScroll()
+    let g = 0
+    if (this.readMode === 'flat') {
+      g = clamp01(max > 0 ? y / max : 1)
+    } else {
+      const r = clamp01(max > 0 ? y / max : 1)
+      g = clamp01((this.chapterIdx + r) / this.chapters.length)
+    }
+    const p = Math.round(g * 100)
+    if (p !== this.pct) this.pct = p
+  },
+
+  scheduleSave() {
+    if (this.saveTimer) return
+    const self = this
+    this.saveTimer = setTimeout(function () {
+      self.saveTimer = null
+      self.persistProgress()
+    }, 900)
+  },
+
+  flushSave() {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer)
+      this.saveTimer = null
+    }
+    this.persistProgress()
+  },
+
+  persistProgress() {
+    if (this.deleted || !this.book || this.status !== 'ready' || !this.layout || !this.chapters || !this.chapters.length) return
+    const max = this.maxScroll()
+    const ratio = Math.round(clamp01(max > 0 ? this.scrollY / max : 1) * 1000) / 1000
+    let gRound = 0
+    if (this.readMode === 'flat') {
+      gRound = ratio
+    } else {
+      gRound = Math.round(clamp01((this.chapterIdx + ratio) / this.chapters.length) * 1000) / 1000
+    }
+    const p = Math.round(gRound * 100)
+    if (p !== this.pct) this.pct = p
+
+    const key = this.book.key
+    const prog = this.progressMap || {}
+    const pos = this.posMap || {}
+    const oldG = Number(prog[key]) || 0
+    const oldPos = pos[key] || null
+    let samePos = false
+    if (this.readMode === 'flat') {
+      samePos = !!(oldPos && oldPos.flat && oldPos.c === this.chapterIdx && Math.abs((Number(oldPos.g) || 0) - ratio) < 0.0001)
+    } else {
+      samePos = !!(oldPos && !oldPos.flat && oldPos.c === this.chapterIdx && Math.abs((Number(oldPos.r) || 0) - ratio) < 0.0001)
+    }
+    if (Math.abs(oldG - gRound) < 0.0001 && samePos) return
+
+    prog[key] = gRound
+    if (this.readMode === 'flat') pos[key] = { flat: true, g: ratio, c: this.chapterIdx }
+    else pos[key] = { c: this.chapterIdx, r: ratio }
+    this.progressMap = prog
+    this.posMap = pos
+    storage.set({
+      key: KEY_PROGRESS,
+      value: JSON.stringify(prog),
+      fail: function (data, code) {
+        console.log('[阅读] 保存总进度失败 code=' + code)
+      }
+    })
+    storage.set({
+      key: KEY_POS,
+      value: JSON.stringify(pos),
+      fail: function (data, code) {
+        console.log('[阅读] 保存章节进度失败 code=' + code)
+      }
+    })
+    console.log('[阅读] 保存进度 ' + key + '（' + this.readMode + '）' + this.chapterLabelFor(this.chapterIdx) + ' 位置 ' + Math.round(ratio * 100) + '%，总进度 ' + p + '%')
+  },
+
+  askDelete() {
+    if (!this.canDelete || !this.book || this.book.builtin) return
+    this.panel = 'confirmDelete'
+  },
+
+  cancelDelete() {
+    this.panel = 'menu'
+  },
+
+  confirmDelete() {
+    if (!this.canDelete || !this.book) return
+    const self = this
+    const key = this.book.key
+    if (this.book.builtin) {
+      // 内置文档：记录到隐藏列表，书架不再展示；可在阅读设置里恢复
+      const id = this.book.id || key.slice(8)
+      const hide = function () {
+        storage.get({
+          key: KEY_HIDDEN,
+          default: '[]',
+          success: function (d) {
+            let list = []
+            try {
+              list = JSON.parse(d || '[]')
+            } catch (e) {
+              list = []
+            }
+            if (!Array.isArray(list)) list = []
+            if (list.indexOf(id) < 0) list.push(id)
+            storage.set({
+              key: KEY_HIDDEN,
+              value: JSON.stringify(list),
+              success: function () {
+                self.finishDelete(key, '已移除内置文档')
+              },
+              fail: function () {
+                self.finishDelete(key, '已移除内置文档')
+              }
+            })
+          },
+          fail: function () {
+            storage.set({ key: KEY_HIDDEN, value: JSON.stringify([id]) })
+            self.finishDelete(key, '已移除内置文档')
+          }
+        })
+      }
+      console.log('[阅读] 移除内置文档 ' + id)
+      hide()
+      return
+    }
+    const uri = this.book.file || (BOOK_DIR + key.slice(5))
+    console.log('[阅读] 请求删除同步文档 ' + uri)
+    file.delete({
+      uri: uri,
+      success: function () {
+        console.log('[阅读] 已删除文件 ' + uri)
+        self.finishDelete(key, '已删除文档')
+      },
+      fail: function (res, code) {
+        console.log('[阅读] 删除文件失败 code=' + code)
+        prompt.showToast({ message: '删除失败（' + code + '）', duration: 1500 })
+        self.panel = 'menu'
+      }
+    })
+  },
+
+  finishDelete(key, message) {
+    this.deleted = true
+    this.removeBookProgress(key)
+    prompt.showToast({ message: message, duration: 1200 })
+    this.book = null
+    this.status = 'loading'
+    router.back()
+  },
+
+  removeBookProgress(key) {
+    const oldProg = this.progressMap || {}
+    const newProg = {}
+    for (const k in oldProg) {
+      if (k !== key) newProg[k] = oldProg[k]
+    }
+    const oldPos = this.posMap || {}
+    const newPos = {}
+    for (const k in oldPos) {
+      if (k !== key) newPos[k] = oldPos[k]
+    }
+    const oldRecent = this.recentMap || {}
+    const newRecent = {}
+    for (const k in oldRecent) {
+      if (k !== key) newRecent[k] = oldRecent[k]
+    }
+    this.progressMap = newProg
+    this.posMap = newPos
+    this.recentMap = newRecent
+    storage.set({
+      key: KEY_PROGRESS,
+      value: JSON.stringify(newProg),
+      fail: function (data, code) {
+        console.log('[阅读] 删除后保存总进度失败 code=' + code)
+      }
+    })
+    storage.set({
+      key: KEY_POS,
+      value: JSON.stringify(newPos),
+      fail: function (data, code) {
+        console.log('[阅读] 删除后保存章节进度失败 code=' + code)
+      }
+    })
+    storage.set({
+      key: KEY_RECENT,
+      value: JSON.stringify(newRecent),
+      fail: function (data, code) {
+        console.log('[阅读] 删除后保存最近阅读失败 code=' + code)
+      }
+    })
+  },
+
+  goBack() {
+    this.flushSave()
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.top {
+  width: 100%;
+  height: 100px;
+  padding: 0 18px;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.clock-row {
+  width: 100%;
+  height: 28px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.clock-txt {
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.nav-row {
+  width: 100%;
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 68px;
+  height: 58px;
+  border-radius: 18px;
+  background-color: #1b222d;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.icon-btn-placeholder {
+  width: 68px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 46px;
+  line-height: 50px;
+  font-weight: bold;
+  color: #e8ecf1;
+}
+
+.menu-txt {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: bold;
+  color: #ff8a4c;
+}
+
+.title-box {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-left: 10px;
+  margin-right: 10px;
+}
+
+.title {
+  width: 100%;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #f2f4f7;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.title-sub {
+  width: 100%;
+  font-size: 18px;
+  line-height: 24px;
+  color: #7c8797;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.pbar {
+  width: 100%;
+  height: 6px;
+  background-color: #1a2029;
+  flex-shrink: 0;
+}
+
+.pbar-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #ff7a2f;
+}
+
+.content {
+  width: 100%;
+  height: 465px;
+  flex-direction: column;
+}
+
+/* 只保留左右内边距，上下留白由虚拟滚动的占位 div 负责 */
+.doc {
+  width: 100%;
+  flex-direction: column;
+  padding: 0 24px;
+}
+
+.vpad {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.vrow {
+  width: 100%;
+  flex-direction: row;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.vcol {
+  flex: 1;
+  flex-direction: column;
+}
+
+.mk {
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.blk {
+  flex-shrink: 0;
+}
+
+.blk-h1 {
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.blk-h2 {
+  color: #ffb37a;
+  font-weight: bold;
+}
+
+.blk-h3 {
+  color: #f2f4f7;
+  font-weight: bold;
+}
+
+.blk-h4 {
+  color: #c9d1dc;
+  font-weight: bold;
+}
+
+.blk-p {
+  color: #dce2ea;
+}
+
+.blk-li {
+  color: #dce2ea;
+}
+
+.blk-quote {
+  color: #b7c1ce;
+}
+
+.blk-hr {
+  text-align: center;
+}
+
+.blk-th {
+  color: #ffc08a;
+  font-weight: bold;
+}
+
+.blk-td {
+  color: #c6d0db;
+}
+
+.mk-dot {
+  width: 32px;
+}
+
+.mk-num {
+  width: 54px;
+}
+
+.mk-task {
+  width: 42px;
+}
+
+
+
+.box {
+  flex: 1;
+  border-radius: 16px;
+  padding: 16px 18px;
+  flex-direction: column;
+  background-color: #171d26;
+  flex-shrink: 0;
+}
+
+.quotebox {
+  background-color: #151b24;
+}
+
+.codeln {
+  width: 100%;
+  color: #e9c685;
+  flex-shrink: 0;
+}
+
+/* 表格：每行是独立单元，列宽由 layout.js 按内容比例计算 */
+.trow {
+  flex: 1;
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.tcell {
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.tcell-ln {
+  flex-shrink: 0;
+}
+
+.tdiv {
+  width: 100%;
+  background-color: #2b3440;
+  flex-shrink: 0;
+}
+
+.doc-end {
+  width: 100%;
+  align-items: center;
+}
+
+.doc-end-txt {
+  font-size: 21px;
+  text-align: center;
+}
+
+/* 章末「下一章」按钮：高度由 layout.js 固定为 76px */
+.chap-end {
+  width: 100%;
+  flex: 1;
+}
+
+.chap-btn {
+  width: 100%;
+  border-radius: 24px;
+  background-color: #ff7a2f;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.chap-btn-main {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: bold;
+  color: #1b1208;
+  text-align: center;
+}
+
+.chap-btn-sub {
+  width: 380px;
+  font-size: 19px;
+  line-height: 24px;
+  color: #3b2412;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* 行内样式 */
+.sb {
+  font-weight: bold;
+}
+
+.si {
+  font-style: italic;
+}
+
+.sdel {
+  text-decoration: line-through;
+}
+
+.slink {
+  text-decoration: underline;
+}
+
+/* 彩色文字随 5 档字体明暗变暗：链接蓝、行内代码青；白 / 亮灰 / 中灰 / 暗灰 / 深灰 */
+.slinkb0 {
+  color: #0a84ff;
+}
+
+.slinkb1 {
+  color: #086acc;
+}
+
+.slinkb2 {
+  color: #06529e;
+}
+
+.slinkb3 {
+  color: #04376b;
+}
+
+.slinkb4 {
+  color: #032445;
+}
+
+.scb0 {
+  color: #64d2ff;
+}
+
+.scb1 {
+  color: #50a8cc;
+}
+
+.scb2 {
+  color: #3e829e;
+}
+
+.scb3 {
+  color: #2a586b;
+}
+
+.scb4 {
+  color: #1b3945;
+}
+
+/* 列表标记：mkc* 为蓝色，mgc* 为已完成任务绿色，随 5 档明暗变暗 */
+.mkc0 {
+  color: #0a84ff;
+}
+
+.mkc1 {
+  color: #086acc;
+}
+
+.mkc2 {
+  color: #06529e;
+}
+
+.mkc3 {
+  color: #04376b;
+}
+
+.mkc4 {
+  color: #032445;
+}
+
+.mgc0 {
+  color: #30d158;
+}
+
+.mgc1 {
+  color: #26a746;
+}
+
+.mgc2 {
+  color: #1e8237;
+}
+
+.mgc3 {
+  color: #145825;
+}
+
+.mgc4 {
+  color: #0d3818;
+}
+
+/* 加载 / 错误状态 */
+.state {
+  width: 100%;
+  height: 465px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 40px;
+}
+
+.state-title {
+  font-size: 32px;
+  line-height: 44px;
+  font-weight: bold;
+  color: #c9d1dc;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.state-txt {
+  font-size: 24px;
+  line-height: 36px;
+  color: #7c8797;
+  text-align: center;
+}
+
+.ghost-btn {
+  margin-top: 26px;
+  height: 58px;
+  padding: 0 26px;
+  border-radius: 18px;
+  background-color: #1b222d;
+  justify-content: center;
+  align-items: center;
+}
+
+.ghost-btn-txt {
+  font-size: 24px;
+  font-weight: bold;
+  color: #ff8a4c;
+}
+
+/* 目录 / 菜单整页面板 */
+.panel {
+  width: 100%;
+  height: 571px;
+  flex-direction: column;
+}
+
+.toc-scroll {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+}
+
+.toc-inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 10px 20px 60px 20px;
+}
+
+.toc-item {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 15px 16px;
+  margin-bottom: 10px;
+  border-radius: 20px;
+  background-color: #161c25;
+}
+
+.toc-active {
+  background-color: #2b1c11;
+}
+
+.toc-no {
+  width: 88px;
+  font-size: 20px;
+  line-height: 28px;
+  color: #6c7787;
+  flex-shrink: 0;
+}
+
+.toc-no-active {
+  color: #ff8a4c;
+  font-weight: bold;
+}
+
+.toc-name {
+  flex: 1;
+  font-size: 26px;
+  line-height: 34px;
+  color: #e3e8ef;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+
+.toc-now {
+  margin-left: 8px;
+  padding: 0 8px;
+  height: 28px;
+  font-size: 17px;
+  line-height: 28px;
+  color: #1b1208;
+  font-weight: bold;
+  border-radius: 8px;
+  background-color: #ff8a4c;
+  flex-shrink: 0;
+}
+
+.toc-tip {
+  width: 100%;
+  font-size: 20px;
+  line-height: 30px;
+  color: #6c7787;
+  text-align: center;
+  margin-top: 8px;
+}
+
+.toc-gap {
+  width: 100%;
+  height: 40px;
+}
+
+.menu-inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 12px 22px 60px 22px;
+}
+
+.menu-item {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 20px 20px;
+  margin-bottom: 14px;
+  border-radius: 22px;
+  background-color: #161c25;
+}
+
+.menu-info {
+  flex: 1;
+  flex-direction: column;
+}
+
+.menu-name {
+  font-size: 29px;
+  line-height: 38px;
+  font-weight: bold;
+  color: #f2f4f7;
+}
+
+.menu-danger {
+  color: #ff6b6b;
+}
+
+.menu-desc {
+  font-size: 20px;
+  line-height: 28px;
+  color: #7c8797;
+  margin-top: 4px;
+}
+
+.menu-arrow {
+  font-size: 36px;
+  line-height: 40px;
+  color: #55606e;
+  margin-left: 12px;
+  flex-shrink: 0;
+}
+
+.menu-tip {
+  width: 100%;
+  font-size: 19px;
+  line-height: 28px;
+  color: #55606e;
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* 删除确认面板 */
+.confirm-body {
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 36px 60px 36px;
+}
+
+.confirm-title {
+  font-size: 31px;
+  line-height: 42px;
+  font-weight: bold;
+  color: #f2f4f7;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.confirm-desc {
+  font-size: 23px;
+  line-height: 36px;
+  color: #8b96a6;
+  text-align: center;
+}
+
+.confirm-btns {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 36px;
+}
+
+.confirm-btn {
+  flex: 1;
+  height: 72px;
+  border-radius: 22px;
+  justify-content: center;
+  align-items: center;
+}
+
+.cancel-btn {
+  background-color: #222b38;
+  margin-right: 14px;
+}
+
+.danger-btn {
+  background-color: #c0392b;
+}
+
+.confirm-btn-txt {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: bold;
+  color: #e8ecf1;
+  text-align: center;
+}
+
+.danger-btn-txt {
+  color: #ffffff;
+}
+
+/* ===== 小米 Vela / HyperOS 官方风格覆盖 ===== */
+.page {
+  background-color: #000000;
+}
+
+.top {
+  padding: 0 18px;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.back-btn {
+  width: 46px;
+  height: 58px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.menu-placeholder {
+  width: 46px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.title-box {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  margin-left: 2px;
+  margin-right: 8px;
+}
+
+.title {
+  width: 100%;
+  font-size: 31px;
+  line-height: 38px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: left;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.title-sub {
+  width: 100%;
+  font-size: 18px;
+  line-height: 24px;
+  color: #8e8e93;
+  text-align: left;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.menu-btn {
+  width: 46px;
+  height: 54px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.menu-txt {
+  font-size: 34px;
+  line-height: 24px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.content {
+  height: 471px;
+}
+
+.blk-p,
+.blk-li {
+  color: #e5e5ea;
+}
+
+.blk-h1 {
+  color: #ffffff;
+}
+
+.blk-h2 {
+  color: #ffffff;
+}
+
+.blk-h3 {
+  color: #f2f2f7;
+}
+
+.blk-h4 {
+  color: #d1d1d6;
+}
+
+.blk-quote {
+  color: #aeaeb2;
+}
+
+.blk-th {
+  color: #ffffff;
+}
+
+.blk-td {
+  color: #d1d1d6;
+}
+
+
+
+.box {
+  border-radius: 20px;
+  background-color: #1c1c1e;
+}
+
+.quotebox {
+  background-color: #141416;
+}
+
+.codeln {
+  color: #e5e5ea;
+}
+
+.tdiv {
+  background-color: #38383a;
+}
+
+.sb {
+  font-weight: bold;
+}
+
+
+
+.chap-btn {
+  border-radius: 26px;
+  background-color: #0a84ff;
+}
+
+.chap-btn-main {
+  color: #ffffff;
+}
+
+.chap-btn-sub {
+  color: #d6e9ff;
+}
+
+.state {
+  height: 471px;
+}
+
+.state-title {
+  color: #ffffff;
+}
+
+.state-txt {
+  color: #8e8e93;
+}
+
+.ghost-btn {
+  height: 60px;
+  padding: 0 28px;
+  border-radius: 22px;
+  background-color: #1c1c1e;
+}
+
+.ghost-btn-txt {
+  color: #0a84ff;
+}
+
+.toc-scroll {
+  height: 471px;
+}
+
+.toc-inner {
+  padding: 6px 18px 60px 18px;
+}
+
+.toc-item {
+  padding: 16px 18px;
+  margin-bottom: 10px;
+  border-radius: 22px;
+  background-color: #1c1c1e;
+}
+
+.toc-active {
+  background-color: #0b2e52;
+}
+
+.toc-no {
+  width: 88px;
+  font-size: 20px;
+  line-height: 28px;
+  color: #8e8e93;
+}
+
+.toc-no-active {
+  color: #0a84ff;
+  font-weight: bold;
+}
+
+.toc-name {
+  color: #ffffff;
+}
+
+.toc-now {
+  color: #ffffff;
+  border-radius: 9px;
+  background-color: #0a84ff;
+}
+
+.toc-tip {
+  color: #8e8e93;
+}
+
+.menu-inner {
+  padding: 6px 18px 60px 18px;
+}
+
+.prog-card {
+  width: 100%;
+  flex-direction: column;
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  border-radius: 24px;
+  background-color: #1c1c1e;
+}
+
+.prog-label {
+  font-size: 19px;
+  line-height: 26px;
+  color: #8e8e93;
+}
+
+.prog-row {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.prog-pct {
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.prog-loc {
+  flex: 1;
+  font-size: 20px;
+  line-height: 28px;
+  color: #8e8e93;
+  text-align: right;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.prog-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background-color: #2c2c2e;
+  margin-top: 12px;
+  flex-direction: row;
+}
+
+.prog-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #0a84ff;
+}
+
+.menu-item {
+  padding: 18px 20px;
+  margin-bottom: 12px;
+  border-radius: 24px;
+  background-color: #1c1c1e;
+}
+
+.menu-name {
+  color: #ffffff;
+}
+
+.menu-danger {
+  color: #ff453a;
+}
+
+.menu-desc {
+  color: #8e8e93;
+}
+
+.menu-arrow {
+  color: #636366;
+}
+
+.menu-tip {
+  color: #636366;
+}
+
+.confirm-title {
+  color: #ffffff;
+}
+
+.confirm-desc {
+  color: #8e8e93;
+}
+
+.cancel-btn {
+  background-color: #2c2c2e;
+}
+
+.danger-btn {
+  background-color: #ff453a;
+}
+
+.confirm-btn-txt {
+  color: #ffffff;
+}
+</style>

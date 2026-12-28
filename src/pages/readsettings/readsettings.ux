@@ -1,0 +1,576 @@
+<template>
+  <div class="page">
+    <div class="top">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-ico">‹</text>
+      </div>
+      <div class="title-box">
+        <text class="title">阅读设置</text>
+      </div>
+      <div class="menu-placeholder"></div>
+    </div>
+
+    <scroll class="body" scroll-y="true">
+      <div class="inner">
+        <div class="card">
+          <text class="card-title">阅读模式</text>
+          <div class="seg">
+            <div class="{{m0}}" onclick="setMode('chapter')">
+              <text class="{{mt0}}">分章阅读</text>
+            </div>
+            <div class="{{m1}} seg-last" onclick="setMode('flat')">
+              <text class="{{mt1}}">平铺阅读</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <text class="card-title">打开方式</text>
+          <text class="opt-label">首次打开文档</text>
+          <div class="seg">
+            <div class="{{b0}}" onclick="setFirst('content')">
+              <text class="{{bt0}}">显示正文</text>
+            </div>
+            <div class="{{b1}} seg-last" onclick="setFirst('toc')">
+              <text class="{{bt1}}">显示目录</text>
+            </div>
+          </div>
+          <text class="opt-label opt-gap">已读文档再次打开</text>
+          <div class="seg">
+            <div class="{{r0}}" onclick="setResume('resume')">
+              <text class="{{rt0}}">接着阅读</text>
+            </div>
+            <div class="{{r1}} seg-last" onclick="setResume('restart')">
+              <text class="{{rt1}}">从头开始</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <text class="card-title">滚动缓存</text>
+          <div class="seg">
+            <div class="{{c0}}" onclick="setBuffer(0)">
+              <text class="{{ct0}}">小</text>
+            </div>
+            <div class="{{c1}}" onclick="setBuffer(1)">
+              <text class="{{ct1}}">中</text>
+            </div>
+            <div class="{{c2}}" onclick="setBuffer(2)">
+              <text class="{{ct2}}">大</text>
+            </div>
+            <div class="{{c3}} seg-last" onclick="setBuffer(3)">
+              <text class="{{ct3}}">超大</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <text class="card-title">息屏时长</text>
+          <div class="seg">
+            <div class="{{s0}}" onclick="setScreen(0)">
+              <text class="{{st0}}">15秒</text>
+            </div>
+            <div class="{{s1}}" onclick="setScreen(1)">
+              <text class="{{st1}}">30秒</text>
+            </div>
+            <div class="{{s2}} seg-last" onclick="setScreen(2)">
+              <text class="{{st2}}">1分钟</text>
+            </div>
+          </div>
+          <div class="seg seg-gap">
+            <div class="{{s3}}" onclick="setScreen(3)">
+              <text class="{{st3}}">2分钟</text>
+            </div>
+            <div class="{{s4}}" onclick="setScreen(4)">
+              <text class="{{st4}}">5分钟</text>
+            </div>
+            <div class="{{s5}} seg-last" onclick="setScreen(5)">
+              <text class="{{st5}}">跟随系统</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-row">
+          <text class="card-title-inline">显示时间</text>
+          <div class="seg seg-half">
+            <div class="{{k0}}" onclick="setClock(true)">
+              <text class="{{kt0}}">显示</text>
+            </div>
+            <div class="{{k1}} seg-last" onclick="setClock(false)">
+              <text class="{{kt1}}">隐藏</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card entry" onclick="restoreBuiltin" if="{{hiddenCount > 0}}">
+          <div class="entry-info">
+            <text class="entry-title">恢复内置文档</text>
+            <text class="entry-desc">已移除 {{hiddenCount}} 篇</text>
+          </div>
+          <text class="entry-arrow">›</text>
+        </div>
+      </div>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import prompt from '@system.prompt'
+import { SCREEN_OFF_PRESETS, KEY_PREF, KEY_SCREEN_OFF, KEY_SHOW_CLOCK } from '../../common/prefs.js'
+
+const KEY_HIDDEN = 'md_hidden_builtin'
+const BUFFER_COUNT = 4
+const SCREEN_COUNT = SCREEN_OFF_PRESETS.length
+
+export default {
+  private: {
+    readMode: 'chapter',
+    firstOpen: 'content',
+    resumeMode: 'resume',
+    bufferIdx: 0,
+    screenIdx: 0,
+    showClock: true,
+    hiddenCount: 0,
+    m0: 'seg-btn seg-on',
+    m1: 'seg-btn',
+    mt0: 'seg-txt seg-txt-on',
+    mt1: 'seg-txt',
+    b0: 'seg-btn seg-on',
+    b1: 'seg-btn',
+    bt0: 'seg-txt seg-txt-on',
+    bt1: 'seg-txt',
+    r0: 'seg-btn seg-on',
+    r1: 'seg-btn',
+    rt0: 'seg-txt seg-txt-on',
+    rt1: 'seg-txt',
+    c0: 'seg-btn seg-on',
+    c1: 'seg-btn',
+    c2: 'seg-btn',
+    c3: 'seg-btn',
+    ct0: 'seg-txt seg-txt-on',
+    ct1: 'seg-txt',
+    ct2: 'seg-txt',
+    ct3: 'seg-txt',
+    s0: 'seg-btn seg-on',
+    s1: 'seg-btn',
+    s2: 'seg-btn',
+    s3: 'seg-btn',
+    s4: 'seg-btn',
+    s5: 'seg-btn',
+    st0: 'seg-txt seg-txt-on',
+    st1: 'seg-txt',
+    st2: 'seg-txt',
+    st3: 'seg-txt',
+    st4: 'seg-txt',
+    st5: 'seg-txt',
+    k0: 'seg-btn seg-on',
+    k1: 'seg-btn',
+    kt0: 'seg-txt seg-txt-on',
+    kt1: 'seg-txt'
+  },
+
+  onShow() {
+    this.loadSettings()
+    this.loadHidden()
+  },
+
+  loadSettings() {
+    const self = this
+    storage.get({
+      key: KEY_PREF,
+      default: '{}',
+      success: function (d) {
+        let p = {}
+        try {
+          p = JSON.parse(d || '{}')
+        } catch (e) {
+          p = {}
+        }
+        if (p && p.firstOpen === 'toc') self.firstOpen = 'toc'
+        else if (p && p.firstOpen === 'content') self.firstOpen = 'content'
+        if (p && p.resume === 'restart') self.resumeMode = 'restart'
+        else if (p && p.resume === 'resume') self.resumeMode = 'resume'
+        if (p && p.mode === 'flat') self.readMode = 'flat'
+        else if (p && p.mode === 'chapter') self.readMode = 'chapter'
+        const bi = p ? parseInt(p.buffer, 10) : NaN
+        if (!isNaN(bi) && bi >= 0 && bi < BUFFER_COUNT) self.bufferIdx = bi
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+    storage.get({
+      key: KEY_SCREEN_OFF,
+      default: '0',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < SCREEN_COUNT) self.screenIdx = idx
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+    storage.get({
+      key: KEY_SHOW_CLOCK,
+      default: '1',
+      success: function (d) {
+        self.showClock = String(d) !== '0'
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+  },
+
+  loadHidden() {
+    const self = this
+    storage.get({
+      key: KEY_HIDDEN,
+      default: '[]',
+      success: function (d) {
+        let list = []
+        try {
+          list = JSON.parse(d || '[]')
+        } catch (e) {
+          list = []
+        }
+        self.hiddenCount = Array.isArray(list) ? list.length : 0
+      },
+      fail: function () {
+        self.hiddenCount = 0
+      }
+    })
+  },
+
+  syncClasses() {
+    const on = 'seg-btn seg-on'
+    const off = 'seg-btn'
+    const onT = 'seg-txt seg-txt-on'
+    const offT = 'seg-txt'
+    this.m0 = this.readMode === 'chapter' ? on : off
+    this.m1 = this.readMode === 'flat' ? on : off
+    this.mt0 = this.readMode === 'chapter' ? onT : offT
+    this.mt1 = this.readMode === 'flat' ? onT : offT
+    this.c0 = this.bufferIdx === 0 ? on : off
+    this.c1 = this.bufferIdx === 1 ? on : off
+    this.c2 = this.bufferIdx === 2 ? on : off
+    this.c3 = this.bufferIdx === 3 ? on : off
+    this.ct0 = this.bufferIdx === 0 ? onT : offT
+    this.ct1 = this.bufferIdx === 1 ? onT : offT
+    this.ct2 = this.bufferIdx === 2 ? onT : offT
+    this.ct3 = this.bufferIdx === 3 ? onT : offT
+    this.b0 = this.firstOpen === 'content' ? on : off
+    this.b1 = this.firstOpen === 'toc' ? on : off
+    this.bt0 = this.firstOpen === 'content' ? onT : offT
+    this.bt1 = this.firstOpen === 'toc' ? onT : offT
+    this.r0 = this.resumeMode === 'resume' ? on : off
+    this.r1 = this.resumeMode === 'restart' ? on : off
+    this.rt0 = this.resumeMode === 'resume' ? onT : offT
+    this.rt1 = this.resumeMode === 'restart' ? onT : offT
+    this.s0 = this.screenIdx === 0 ? on : off
+    this.s1 = this.screenIdx === 1 ? on : off
+    this.s2 = this.screenIdx === 2 ? on : off
+    this.s3 = this.screenIdx === 3 ? on : off
+    this.s4 = this.screenIdx === 4 ? on : off
+    this.s5 = this.screenIdx === 5 ? on : off
+    this.st0 = this.screenIdx === 0 ? onT : offT
+    this.st1 = this.screenIdx === 1 ? onT : offT
+    this.st2 = this.screenIdx === 2 ? onT : offT
+    this.st3 = this.screenIdx === 3 ? onT : offT
+    this.st4 = this.screenIdx === 4 ? onT : offT
+    this.st5 = this.screenIdx === 5 ? onT : offT
+    this.k0 = this.showClock ? on : off
+    this.k1 = this.showClock ? off : on
+    this.kt0 = this.showClock ? onT : offT
+    this.kt1 = this.showClock ? offT : onT
+  },
+
+  savePref() {
+    const pref = {
+      firstOpen: this.firstOpen,
+      resume: this.resumeMode,
+      mode: this.readMode,
+      buffer: this.bufferIdx
+    }
+    storage.set({
+      key: KEY_PREF,
+      value: JSON.stringify(pref),
+      fail: function (data, code) {
+        console.log('[阅读设置] 保存失败 code=' + code)
+      }
+    })
+    console.log('[阅读设置] 模式=' + this.readMode + ' 首开=' + this.firstOpen + ' 续读=' + this.resumeMode + ' 缓存=' + this.bufferIdx)
+  },
+
+  setFirst(mode) {
+    if (mode !== 'content' && mode !== 'toc') return
+    this.firstOpen = mode
+    this.syncClasses()
+    this.savePref()
+  },
+
+  setResume(mode) {
+    if (mode !== 'resume' && mode !== 'restart') return
+    this.resumeMode = mode
+    this.syncClasses()
+    this.savePref()
+  },
+
+  setMode(mode) {
+    if (mode !== 'chapter' && mode !== 'flat') return
+    this.readMode = mode
+    this.syncClasses()
+    this.savePref()
+  },
+
+  setBuffer(idx) {
+    if (idx < 0 || idx >= BUFFER_COUNT) return
+    this.bufferIdx = idx
+    this.syncClasses()
+    this.savePref()
+  },
+
+  setScreen(idx) {
+    if (idx < 0 || idx >= SCREEN_COUNT) return
+    this.screenIdx = idx
+    this.syncClasses()
+    storage.set({
+      key: KEY_SCREEN_OFF,
+      value: String(idx),
+      fail: function (data, code) {
+        console.log('[阅读设置] 保存息屏时长失败 code=' + code)
+      }
+    })
+    console.log('[阅读设置] 息屏时长: ' + SCREEN_OFF_PRESETS[idx].name)
+  },
+
+  setClock(show) {
+    this.showClock = !!show
+    this.syncClasses()
+    storage.set({
+      key: KEY_SHOW_CLOCK,
+      value: this.showClock ? '1' : '0',
+      fail: function (data, code) {
+        console.log('[阅读设置] 保存时间显示失败 code=' + code)
+      }
+    })
+    console.log('[阅读设置] 显示时间: ' + this.showClock)
+  },
+
+  restoreBuiltin() {
+    const self = this
+    storage.set({
+      key: KEY_HIDDEN,
+      value: '[]',
+      success: function () {
+        self.hiddenCount = 0
+        prompt.showToast({ message: '已恢复内置文档', duration: 1200 })
+        console.log('[阅读设置] 已恢复内置文档')
+      },
+      fail: function () {
+        prompt.showToast({ message: '恢复失败', duration: 1200 })
+      }
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.top {
+  width: 100%;
+  height: 100px;
+  padding: 24px 18px 0 18px;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-btn {
+  width: 46px;
+  height: 58px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.title-box {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  margin-left: 2px;
+  margin-right: 8px;
+}
+
+.title {
+  width: 100%;
+  font-size: 31px;
+  line-height: 38px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: left;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.menu-placeholder {
+  width: 46px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.body {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+}
+
+.inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 6px 18px 60px 18px;
+}
+
+.card {
+  width: 100%;
+  flex-direction: column;
+  padding: 18px;
+  margin-bottom: 12px;
+  border-radius: 26px;
+  background-color: #1c1c1e;
+}
+
+.card-title {
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.opt-label {
+  font-size: 20px;
+  line-height: 26px;
+  color: #8e8e93;
+  margin-bottom: 8px;
+}
+
+.opt-gap {
+  margin-top: 14px;
+}
+
+.seg {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+}
+
+.seg-gap {
+  margin-top: 8px;
+}
+
+.seg-half {
+  width: 264px;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  flex: 1;
+  height: 56px;
+  margin-right: 8px;
+  border-radius: 16px;
+  background-color: #2c2c2e;
+  justify-content: center;
+  align-items: center;
+}
+
+.seg-last {
+  margin-right: 0;
+}
+
+.seg-on {
+  background-color: #0a84ff;
+}
+
+.seg-txt {
+  font-size: 23px;
+  line-height: 28px;
+  font-weight: bold;
+  color: #d1d1d6;
+  text-align: center;
+}
+
+.seg-txt-on {
+  color: #ffffff;
+}
+
+.card-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card-title-inline {
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.entry {
+  flex-direction: row;
+  align-items: center;
+  padding: 18px;
+}
+
+.entry-info {
+  flex: 1;
+  flex-direction: column;
+}
+
+.entry-title {
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #0a84ff;
+}
+
+.entry-desc {
+  font-size: 18px;
+  line-height: 26px;
+  color: #8e8e93;
+  margin-top: 3px;
+}
+
+.entry-arrow {
+  font-size: 34px;
+  line-height: 38px;
+  color: #636366;
+  margin-left: 10px;
+  flex-shrink: 0;
+}
+</style>

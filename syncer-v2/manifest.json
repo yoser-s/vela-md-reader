@@ -1,0 +1,13 @@
+{
+    "name": "MD 阅读同步器",
+    "icon": "icon.png",
+    "version": "1.3.0",
+    "description": "把 Markdown 文档同步到手表端「MD阅读」(com.mdreader.watch)，适配 Redmi Watch 6 / Vela",
+    "author": "mdreader",
+    "website": "https://abox.run",
+    "entry": "md-reader-syncer.wasm",
+    "wasi_version": 2,
+    "api_level": 2,
+    "permissions": ["device", "interconnect", "register_interconnect_recv", "thirdpartyapp"],
+    "additional_files": []
+}

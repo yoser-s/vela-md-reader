@@ -1,0 +1,69 @@
+{
+  "package": "com.mdreader.watch",
+  "name": "MD阅读",
+  "versionName": "1.7.0",
+  "versionCode": 8,
+  "minPlatformVersion": 1100,
+  "icon": "/common/logo.png",
+  "simulationVersion": "default",
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.prompt"
+    },
+    {
+      "name": "system.file"
+    },
+    {
+      "name": "system.interconnect"
+    },
+    {
+      "name": "system.brightness"
+    }
+  ],
+  "config": {
+    "logLevel": "log",
+    "designWidth": 480
+  },
+  "display": {
+    "backgroundColor": "#000000"
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index",
+        "launchMode": "singleTask"
+      },
+      "pages/reader": {
+        "component": "reader"
+      },
+      "pages/push": {
+        "component": "push"
+      },
+      "pages/settings": {
+        "component": "settings"
+      },
+      "pages/readsettings": {
+        "component": "readsettings"
+      },
+      "pages/fontsettings": {
+        "component": "fontsettings"
+      },
+      "pages/homesettings": {
+        "component": "homesettings"
+      },
+      "pages/about": {
+        "component": "about"
+      }
+    }
+  }
+}

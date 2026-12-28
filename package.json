@@ -1,0 +1,18 @@
+{
+  "name": "vela-md-reader",
+  "version": "1.0.0",
+  "description": "简易 Markdown 阅读器（Xiaomi Vela 快应用，适用于 Redmi Watch 6）",
+  "engines": {
+    "node": ">=8.10"
+  },
+  "scripts": {
+    "start": "aiot start --watch",
+    "build": "aiot build",
+    "release": "aiot release",
+    "docs": "node scripts/build-docs.mjs"
+  },
+  "devDependencies": {
+    "@aiot-toolkit/jsc": "^1.0.3",
+    "aiot-toolkit": "^2.0.5"
+  }
+}

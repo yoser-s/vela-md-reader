@@ -1,0 +1,6 @@
+[toolchain]
+# 与 AstroBox 宿主（wasmtime 38）提供的 WASI 0.2.6 对齐；
+# rustc 1.101 的 wasm32-wasip2 标准库会导入 wasi@0.2.12，导致宿主实例化失败。
+channel = "1.93.1"
+targets = ["wasm32-wasip2"]
+profile = "minimal"

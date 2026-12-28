@@ -1,0 +1,18 @@
+{
+  "name": "MD 阅读同步器",
+  "icon": "icon.png",
+  "version": "1.0.0",
+  "description": "把 Markdown 文档推送到手表的「MD 阅读」应用（适配 Redmi Watch 6 / Vela）",
+  "author": "mdreader",
+  "entry": "main.js",
+  "api_level": 1,
+  "permissions": [
+    "event",
+    "interconnect",
+    "lifecycle",
+    "filesystem",
+    "native",
+    "ui",
+    "thirdpartyapp"
+  ]
+}

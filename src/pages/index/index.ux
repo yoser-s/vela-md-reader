@@ -1,0 +1,474 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="header-titles">
+        <text class="app-title">书架</text>
+        <text class="app-sub">共 {{total}} 本 · 内置 {{builtinCount}} · 同步 {{syncedCount}}</text>
+      </div>
+      <div class="set-btn" onclick="openSettings">
+        <text class="set-btn-txt">设置</text>
+      </div>
+    </div>
+
+    <scroll class="shelf" scroll-y="true">
+      <div class="shelf-inner">
+        <div class="card" for="{{books}}" tid="key" onclick="openBook($item.key)">
+          <div class="cover {{$item.coverCls}}">
+            <text class="cover-txt {{$item.coverTxtCls}}">MD</text>
+          </div>
+          <div class="meta">
+            <text class="book-title">{{$item.title}}</text>
+            <div class="meta-row">
+              <text class="src-tag {{$item.tagCls}}">{{$item.tag}}</text>
+              <div class="bar">
+                <div class="bar-fill" style="width: {{$item.pct}}%;"></div>
+              </div>
+              <text class="pct-txt">{{$item.pctText}}</text>
+            </div>
+          </div>
+          <text class="arrow">›</text>
+        </div>
+
+        <div class="empty" if="{{total === 0}}">
+          <text class="empty-title">书架空空</text>
+          <text class="empty-txt">点右上角「设置」→「同步文档」推送 .md 文档；被移除的内置文档可在「阅读设置」里恢复。</text>
+        </div>
+
+        </div>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import file from '@system.file'
+import storage from '@system.storage'
+import BUILTIN from '../../common/books/index.js'
+
+const BOOK_DIR = 'internal://files/books/'
+const KEY_PROGRESS = 'md_progress'
+const KEY_HIDDEN = 'md_hidden_builtin'
+const KEY_SORT = 'md_home_sort'
+const KEY_ORDER = 'md_home_order'
+const KEY_RECENT = 'md_recent'
+
+function parseJsonMap(str) {
+  try {
+    const v = JSON.parse(str || '{}')
+    return v && typeof v === 'object' ? v : {}
+  } catch (e) {
+    return {}
+  }
+}
+
+function parseHidden(str) {
+  try {
+    const v = JSON.parse(str || '[]')
+    return Array.isArray(v) ? v : []
+  } catch (e) {
+    return []
+  }
+}
+
+function cmpTitle(a, b) {
+  const x = String(a.title || '')
+  const y = String(b.title || '')
+  try {
+    return x.localeCompare(y, 'zh-Hans-CN')
+  } catch (e) {
+    return x < y ? -1 : x > y ? 1 : 0
+  }
+}
+
+export default {
+  private: {
+    books: [],
+    total: 0,
+    builtinCount: 0,
+    syncedCount: 0
+  },
+  onInit() {
+    console.log('[书架] 初始化')
+  },
+  onShow() {
+    this.reload()
+  },
+  reload() {
+    const self = this
+    const data = { progress: {}, hidden: [], sort: 'latest', order: 'desc', recent: {} }
+    let pending = 5
+    const done = function () {
+      pending--
+      if (pending <= 0) self.loadBooks(data)
+    }
+    storage.get({
+      key: KEY_PROGRESS,
+      default: '{}',
+      success: function (d) {
+        data.progress = parseJsonMap(d)
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_HIDDEN,
+      default: '[]',
+      success: function (d) {
+        data.hidden = parseHidden(d)
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_SORT,
+      default: 'latest',
+      success: function (d) {
+        if (d === 'recent' || d === 'name' || d === 'latest') data.sort = d
+        else if (d === 'default') data.sort = 'latest'
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_ORDER,
+      default: 'desc',
+      success: function (d) {
+        if (d === 'asc' || d === 'desc') data.order = d
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+    storage.get({
+      key: KEY_RECENT,
+      default: '{}',
+      success: function (d) {
+        data.recent = parseJsonMap(d)
+        done()
+      },
+      fail: function () {
+        done()
+      }
+    })
+  },
+  loadBooks(data) {
+    const self = this
+    const hidden = data.hidden || []
+    const builtin = []
+    for (let i = 0; i < BUILTIN.length; i++) {
+      const b = BUILTIN[i]
+      if (hidden.indexOf(String(b.id)) >= 0) continue
+      builtin.push({
+        key: 'builtin:' + b.id,
+        title: b.title,
+        tag: '内置',
+        builtin: true,
+        mtime: 0,
+        order: i
+      })
+    }
+
+    file.list({
+      uri: BOOK_DIR,
+      success: function (res) {
+        const files = (res && res.fileList) || []
+        const synced = []
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i]
+          const name = String((f && f.uri) || '').split('/').pop()
+          if (!/\.(md|markdown)$/i.test(name)) continue
+          synced.push({
+            key: 'file:' + name,
+            title: name.replace(/\.(md|markdown)$/i, ''),
+            tag: '同步',
+            builtin: false,
+            mtime: Number(f.lastModifiedTime) || 0,
+            order: i
+          })
+        }
+        console.log('[书架] 内置 ' + builtin.length + ' 本（隐藏 ' + hidden.length + '），同步 ' + synced.length + ' 本，排序=' + data.sort + '/' + data.order)
+        self.render(builtin.concat(synced), data)
+      },
+      fail: function (res, code) {
+        console.log('[书架] 列出文档目录失败 code=' + code + '，仅显示内置文档')
+        self.render(builtin, data)
+      }
+    })
+  },
+  sortList(list, data) {
+    const recent = data.recent || {}
+    const mode = data.sort || 'latest'
+    const dir = data.order === 'asc' ? 1 : -1
+    // 同值时固定按「同步在前、内置在后」的稳定顺序
+    const fallback = function (a, b) {
+      if (a.builtin !== b.builtin) return a.builtin ? 1 : -1
+      if (!a.builtin && b.mtime !== a.mtime) return b.mtime - a.mtime
+      return a.order - b.order
+    }
+    const cmp = function (a, b) {
+      if (mode === 'recent') {
+        const ra = Number(recent[a.key]) || 0
+        const rb = Number(recent[b.key]) || 0
+        if (ra !== rb) return (ra - rb) * dir
+        return fallback(a, b)
+      }
+      if (mode === 'name') {
+        const c = cmpTitle(a, b)
+        if (c !== 0) return c * dir
+        return fallback(a, b)
+      }
+      // 最新上传：同步文件按修改时间排序，内置文档 mtime 为 0
+      if (a.mtime !== b.mtime) return (a.mtime - b.mtime) * dir
+      return fallback(a, b)
+    }
+    list.sort(cmp)
+  },
+  render(list, data) {
+    this.sortList(list, data)
+    const progress = data.progress || {}
+    const out = []
+    let builtinCount = 0
+    let syncedCount = 0
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]
+      if (b.builtin) builtinCount++
+      else syncedCount++
+      const raw = Number(progress[b.key]) || 0
+      const pct = Math.max(0, Math.min(100, Math.round(raw * 100)))
+      let pctText = '未读'
+      if (pct >= 99) pctText = '已读完'
+      else if (pct > 0) pctText = '已读 ' + pct + '%'
+      out.push({
+        key: b.key,
+        title: b.title,
+        tag: b.tag,
+        pct: pct,
+        pctText: pctText,
+        coverCls: b.builtin ? 'cover-builtin' : 'cover-synced',
+        coverTxtCls: b.builtin ? 'cover-txt-builtin' : 'cover-txt-synced',
+        tagCls: b.builtin ? 'tag-builtin' : 'tag-synced'
+      })
+    }
+    this.books = out
+    this.total = out.length
+    this.builtinCount = builtinCount
+    this.syncedCount = syncedCount
+  },
+  openBook(key) {
+    console.log('[书架] 打开 ' + key)
+    router.push({ uri: '/pages/reader', params: { key: key } })
+  },
+  openSettings() {
+    console.log('[书架] 打开设置页')
+    router.push({ uri: '/pages/settings' })
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.header {
+  width: 100%;
+  height: 100px;
+  padding: 24px 20px 0 22px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.header-titles {
+  flex: 1;
+  flex-direction: column;
+}
+
+.app-title {
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.app-sub {
+  font-size: 18px;
+  line-height: 24px;
+  color: #8e8e93;
+  margin-top: 2px;
+}
+
+.set-btn {
+  height: 52px;
+  padding: 0 22px;
+  border-radius: 20px;
+  background-color: #0a84ff;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.set-btn-txt {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.shelf {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+}
+
+.shelf-inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 6px 18px 60px 18px;
+}
+
+.card {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 15px 16px;
+  margin-bottom: 12px;
+  border-radius: 26px;
+  background-color: #1c1c1e;
+}
+
+.cover {
+  width: 64px;
+  height: 78px;
+  border-radius: 18px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 16px;
+  flex-shrink: 0;
+}
+
+.cover-builtin {
+  background-color: #2c2c2e;
+}
+
+.cover-synced {
+  background-color: #0a84ff;
+}
+
+.cover-txt {
+  font-size: 25px;
+  line-height: 32px;
+  font-weight: bold;
+}
+
+.cover-txt-builtin {
+  color: #ffffff;
+}
+
+.cover-txt-synced {
+  color: #ffffff;
+}
+
+.meta {
+  flex: 1;
+  flex-direction: column;
+}
+
+.book-title {
+  font-size: 29px;
+  line-height: 37px;
+  font-weight: bold;
+  color: #ffffff;
+  lines: 2;
+  text-overflow: ellipsis;
+  margin-bottom: 8px;
+}
+
+.meta-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.src-tag {
+  font-size: 17px;
+  line-height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  margin-right: 9px;
+  flex-shrink: 0;
+}
+
+.tag-builtin {
+  color: #d1d1d6;
+  background-color: #2c2c2e;
+}
+
+.tag-synced {
+  color: #ffffff;
+  background-color: #0a84ff;
+}
+
+.bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background-color: #2c2c2e;
+  margin-right: 9px;
+  flex-direction: row;
+}
+
+.bar-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #0a84ff;
+}
+
+.pct-txt {
+  font-size: 18px;
+  line-height: 24px;
+  color: #8e8e93;
+  flex-shrink: 0;
+}
+
+.arrow {
+  font-size: 36px;
+  line-height: 40px;
+  color: #636366;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.empty {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  padding: 70px 22px 0 22px;
+}
+
+.empty-title {
+  font-size: 34px;
+  line-height: 44px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.empty-txt {
+  font-size: 22px;
+  line-height: 34px;
+  color: #8e8e93;
+  text-align: center;
+}
+
+</style>

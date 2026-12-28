@@ -1,0 +1,17 @@
+{
+  "name": "md-reader-syncer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AstroBox 插件：把 .md 文档推送到手表的 MD 阅读应用",
+  "scripts": {
+    "build": "rspack build"
+  },
+  "devDependencies": {
+    "@rspack/cli": "^1.4.6",
+    "@rspack/core": "^1.4.6",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "astrobox-plugin-sdk": "^1.1.6"
+  }
+}

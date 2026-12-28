@@ -1,0 +1,432 @@
+<template>
+  <div class="page">
+    <div class="top">
+      <div class="icon-btn" onclick="goBack">
+        <text class="back-ico">‹</text>
+      </div>
+      <text class="title">同步文档</text>
+      <div class="icon-btn-placeholder"></div>
+    </div>
+
+    <div class="body">
+      <div class="badge {{badgeCls}}">
+        <text class="badge-txt {{badgeTxtCls}}">{{badge}}</text>
+      </div>
+      <text class="state-title">{{stateTitle}}</text>
+      <text class="state-txt">{{stateDesc}}</text>
+
+      <div class="file-box" if="{{state === 'upload'}}">
+        <text class="file-name">{{fileName}}</text>
+        <div class="upbar">
+          <div class="upbar-fill" style="width: {{persent}}%;"></div>
+        </div>
+        <text class="up-pct">{{persent}}%</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import brightness from '@system.brightness'
+
+export default {
+  private: {
+    state: 'wait',
+    persent: 0,
+    fileName: '',
+    badge: '⇄',
+    badgeCls: 'badge-accent',
+    badgeTxtCls: 'badge-txt-accent',
+    stateTitle: '等待同步器连接',
+    stateDesc: '在 AstroBox 中打开「MD 阅读同步器」，选择 .md 文档后发送到这里。'
+  },
+
+  onInit() {
+    this.timer = null
+    this.eventIndex = -1
+    this.lastError = ''
+    const self = this
+
+    if (globalThis.conn) {
+      this.eventIndex = globalThis.conn.addEventListener(function (e) {
+        console.log('[同步页] 连接事件: ' + e)
+        self.updateConnState()
+      })
+    }
+    if (globalThis.connfile) {
+      globalThis.connfile.setCallback(function (data) {
+        self.onTransfer(data)
+      })
+    }
+    this.timer = setInterval(function () {
+      self.updateConnState()
+    }, 1000)
+    this.updateConnState()
+  },
+
+  onShow() {
+    try {
+      brightness.setKeepScreenOn({ keepScreenOn: true })
+    } catch (e) {}
+    this.updateConnState()
+  },
+
+  onHide() {
+    try {
+      brightness.setKeepScreenOn({ keepScreenOn: false })
+    } catch (e) {}
+  },
+
+  onDestroy() {
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+    if (globalThis.conn && this.eventIndex >= 0) {
+      globalThis.conn.removeEventListener(this.eventIndex)
+      this.eventIndex = -1
+    }
+    if (globalThis.connfile) {
+      globalThis.connfile.setCallback(function () {})
+    }
+  },
+
+  updateConnState() {
+    const connected = !!(globalThis.conn && globalThis.conn.connected)
+    if (this.state === 'upload' || this.state === 'succ') return
+    if (this.state === 'error') {
+      // 出错后保持提示，等连接断开或重新开始传输再切换
+      if (!connected) this.setState('wait')
+      return
+    }
+    this.setState(connected ? 'ready' : 'wait')
+  },
+
+  setState(name) {
+    if (this.state === name) return
+    this.state = name
+    if (name === 'ready') {
+      this.badge = '↓'
+      this.badgeCls = 'badge-accent'
+      this.badgeTxtCls = 'badge-txt-accent'
+      this.stateTitle = '同步器已连接'
+      this.stateDesc = '请在同步器中选择 .md 文档并点击发送。'
+    } else if (name === 'upload') {
+      this.badge = '↓'
+      this.badgeCls = 'badge-accent'
+      this.badgeTxtCls = 'badge-txt-accent'
+      this.stateTitle = '正在接收'
+      this.stateDesc = '请保持手表靠近手机，不要退出本页面。'
+    } else if (name === 'succ') {
+      this.badge = '✓'
+      this.badgeCls = 'badge-success'
+      this.badgeTxtCls = 'badge-txt-success'
+      this.stateTitle = '同步完成'
+      this.stateDesc = this.fileName + ' 已保存到书架，返回即可阅读。'
+    } else if (name === 'error') {
+      this.badge = '!'
+      this.badgeCls = 'badge-danger'
+      this.badgeTxtCls = 'badge-txt-danger'
+      this.stateTitle = '同步失败'
+      this.stateDesc = this.lastError || '传输中断，请在同步器里重新发送。'
+    } else {
+      this.badge = '⇄'
+      this.badgeCls = 'badge-accent'
+      this.badgeTxtCls = 'badge-txt-accent'
+      this.stateTitle = '等待同步器连接'
+      this.stateDesc = '在 AstroBox 中打开「MD 阅读同步器」，选择 .md 文档后发送到这里。'
+    }
+  },
+
+  onTransfer(data) {
+    if (!data || !data.msg) return
+    switch (data.msg) {
+      case 'start':
+        this.fileName = data.filename || ''
+        this.persent = 0
+        this.setState('upload')
+        console.log('[同步页] 开始接收: ' + this.fileName)
+        break
+      case 'next':
+        if (data.filename) this.fileName = data.filename
+        this.persent = Math.max(0, Math.min(100, Math.round((Number(data.progress) || 0) * 100)))
+        if (this.state !== 'upload') this.setState('upload')
+        break
+      case 'success':
+        if (data.filename) this.fileName = data.filename
+        this.persent = 100
+        this.setState('succ')
+        console.log('[同步页] 同步完成: ' + this.fileName + '，' + (data.chars || 0) + ' 字符')
+        break
+      case 'error':
+        this.lastError = data.message || '传输中断'
+        this.setState('error')
+        console.log('[同步页] 同步出错: ' + this.lastError)
+        break
+      case 'cancel':
+        this.setState('ready')
+        break
+      default:
+        break
+    }
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.top {
+  width: 100%;
+  height: 100px;
+  padding: 22px 20px 0 20px;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 68px;
+  height: 58px;
+  border-radius: 18px;
+  background-color: #1b222d;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.icon-btn-placeholder {
+  width: 68px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 46px;
+  line-height: 50px;
+  font-weight: bold;
+  color: #e8ecf1;
+}
+
+.title {
+  flex: 1;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: bold;
+  color: #f2f4f7;
+  text-align: center;
+}
+
+.body {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 38px 0 38px;
+}
+
+.badge {
+  width: 150px;
+  height: 150px;
+  border-radius: 46px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.badge-accent {
+  background-color: #231c18;
+}
+
+.badge-success {
+  background-color: #15281f;
+}
+
+.badge-danger {
+  background-color: #2d1818;
+}
+
+.badge-txt {
+  font-size: 72px;
+  line-height: 80px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.badge-txt-accent {
+  color: #ff8a4c;
+}
+
+.badge-txt-success {
+  color: #4fcb7e;
+}
+
+.badge-txt-danger {
+  color: #ff6b6b;
+}
+
+.state-title {
+  font-size: 36px;
+  line-height: 48px;
+  font-weight: bold;
+  color: #f2f4f7;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.state-txt {
+  font-size: 24px;
+  line-height: 38px;
+  color: #8b96a6;
+  text-align: center;
+}
+
+.file-box {
+  width: 100%;
+  margin-top: 28px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background-color: #161c25;
+  flex-direction: column;
+}
+
+.file-name {
+  width: 100%;
+  font-size: 24px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #dce2ea;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-bottom: 14px;
+}
+
+.upbar {
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background-color: #232c39;
+  margin-bottom: 12px;
+}
+
+.upbar-fill {
+  height: 10px;
+  border-radius: 5px;
+  background-color: #ff7a2f;
+}
+
+.up-pct {
+  width: 100%;
+  font-size: 22px;
+  line-height: 28px;
+  color: #ff8a4c;
+  text-align: right;
+  font-weight: bold;
+}
+
+/* ===== 小米 Vela / HyperOS 官方风格覆盖 ===== */
+.page {
+  background-color: #000000;
+}
+
+.top {
+  padding: 24px 18px 0 18px;
+}
+
+.icon-btn,
+.icon-btn-placeholder {
+  width: 46px;
+  height: 58px;
+}
+
+.icon-btn {
+  background-color: transparent;
+  border-radius: 0;
+}
+
+.back-ico {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.title {
+  font-size: 31px;
+  line-height: 38px;
+  color: #ffffff;
+  text-align: left;
+}
+
+.badge {
+  border-radius: 40px;
+  background-color: #1c1c1e;
+}
+
+.badge-accent {
+  background-color: #102a43;
+}
+
+.badge-success {
+  background-color: #102a1c;
+}
+
+.badge-danger {
+  background-color: #2d1616;
+}
+
+.badge-txt-accent {
+  color: #64d2ff;
+}
+
+.badge-txt-success {
+  color: #30d158;
+}
+
+.badge-txt-danger {
+  color: #ff453a;
+}
+
+.state-title {
+  color: #ffffff;
+}
+
+.state-txt {
+  color: #8e8e93;
+}
+
+.file-box {
+  border-radius: 24px;
+  background-color: #1c1c1e;
+}
+
+.file-name {
+  color: #ffffff;
+}
+
+.upbar {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #2c2c2e;
+}
+
+.upbar-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: #0a84ff;
+}
+
+.up-pct {
+  color: #0a84ff;
+}
+</style>

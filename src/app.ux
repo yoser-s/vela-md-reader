@@ -1,0 +1,49 @@
+<script>
+import router from '@system.router'
+import file from '@system.file'
+import InterHandshake from './utils/handshake.js'
+import MdReceiver from './utils/mdReceiver.js'
+
+// 参考弦电子书：应用启动即注册 interconnect，同步器发起握手时自动跳到同步页
+try {
+  const conn = new InterHandshake()
+  globalThis.conn = conn
+  globalThis.connfile = conn.register(MdReceiver)
+  conn.setHandshakeListener(() => {
+    console.log('[app] 同步器已发起连接')
+    let path = ''
+    try {
+      const st = router.getState && router.getState()
+      path = st && st.path ? String(st.path) : ''
+    } catch (e) {}
+    if (path.indexOf('push') >= 0) return
+    router.push({ uri: 'pages/push' })
+  })
+  console.log('[app] interconnect 初始化完成')
+} catch (e) {
+  console.log('[app] interconnect 初始化失败: ' + (e && e.message ? e.message : e))
+}
+
+function ensureBookDir() {
+  file.mkdir({
+    uri: 'internal://files/books/',
+    success: function () {
+      console.log('[app] 文档目录已就绪')
+    },
+    fail: function (data, code) {
+      // 目录已存在时会走到这里，忽略即可
+      console.log('[app] 文档目录 mkdir 返回 code=' + code + '（已存在则正常）')
+    }
+  })
+}
+
+export default {
+  onCreate() {
+    console.log('[app] onCreate')
+    ensureBookDir()
+  },
+  onDestroy() {
+    console.log('[app] onDestroy')
+  }
+}
+</script>

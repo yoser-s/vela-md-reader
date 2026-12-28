@@ -1,0 +1,323 @@
+<template>
+  <div class="page">
+    <div class="top">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-ico">‹</text>
+      </div>
+      <div class="title-box">
+        <text class="title">字体设置</text>
+      </div>
+      <div class="menu-placeholder"></div>
+    </div>
+
+    <scroll class="body" scroll-y="true">
+      <div class="inner">
+        <div class="card">
+          <text class="card-title">字号</text>
+          <div class="seg">
+            <div class="{{f0}}" onclick="setFont(0)">
+              <text class="{{ft0}}">小</text>
+            </div>
+            <div class="{{f1}}" onclick="setFont(1)">
+              <text class="{{ft1}}">中</text>
+            </div>
+            <div class="{{f2}} seg-last" onclick="setFont(2)">
+              <text class="{{ft2}}">大</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <text class="card-title">字体明暗</text>
+          <div class="preview">
+            <text class="preview-title" style="color: {{textColor}};">Aa 字体明暗</text>
+            <text class="preview-sub" style="color: {{textColor}};">正文预览：夜色中的文字</text>
+          </div>
+          <div class="seg">
+            <div class="{{br0}}" onclick="setBright(0)">
+              <text class="{{bt0}}">白</text>
+            </div>
+            <div class="{{br1}}" onclick="setBright(1)">
+              <text class="{{bt1}}">亮灰</text>
+            </div>
+            <div class="{{br2}}" onclick="setBright(2)">
+              <text class="{{bt2}}">中灰</text>
+            </div>
+            <div class="{{br3}}" onclick="setBright(3)">
+              <text class="{{bt3}}">暗灰</text>
+            </div>
+            <div class="{{br4}} seg-last" onclick="setBright(4)">
+              <text class="{{bt4}}">深灰</text>
+            </div>
+          </div>
+        </div>
+      </div>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+import { FONT_MODES, BRIGHT_PRESETS, KEY_FONT, KEY_BRIGHT } from '../../common/prefs.js'
+
+const BRIGHT_COUNT = BRIGHT_PRESETS.length
+
+export default {
+  private: {
+    fontIdx: 1,
+    brightIdx: 0,
+    textColor: '#FFFFFF',
+    f0: 'seg-btn',
+    f1: 'seg-btn seg-on',
+    f2: 'seg-btn',
+    ft0: 'seg-txt',
+    ft1: 'seg-txt seg-txt-on',
+    ft2: 'seg-txt',
+    br0: 'seg-btn seg-on',
+    br1: 'seg-btn',
+    br2: 'seg-btn',
+    br3: 'seg-btn',
+    br4: 'seg-btn',
+    bt0: 'seg-txt seg-txt-on',
+    bt1: 'seg-txt',
+    bt2: 'seg-txt',
+    bt3: 'seg-txt',
+    bt4: 'seg-txt'
+  },
+
+  onShow() {
+    this.loadSettings()
+  },
+
+  loadSettings() {
+    const self = this
+    storage.get({
+      key: KEY_FONT,
+      default: '1',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < FONT_MODES.length) self.fontIdx = idx
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+    storage.get({
+      key: KEY_BRIGHT,
+      default: '0',
+      success: function (d) {
+        const idx = parseInt(d, 10)
+        if (!isNaN(idx) && idx >= 0 && idx < BRIGHT_COUNT) self.brightIdx = idx
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+  },
+
+  syncClasses() {
+    const on = 'seg-btn seg-on'
+    const off = 'seg-btn'
+    const onT = 'seg-txt seg-txt-on'
+    const offT = 'seg-txt'
+    this.f0 = this.fontIdx === 0 ? on : off
+    this.f1 = this.fontIdx === 1 ? on : off
+    this.f2 = this.fontIdx === 2 ? on : off
+    this.ft0 = this.fontIdx === 0 ? onT : offT
+    this.ft1 = this.fontIdx === 1 ? onT : offT
+    this.ft2 = this.fontIdx === 2 ? onT : offT
+    this.br0 = this.brightIdx === 0 ? on : off
+    this.br1 = this.brightIdx === 1 ? on : off
+    this.br2 = this.brightIdx === 2 ? on : off
+    this.br3 = this.brightIdx === 3 ? on : off
+    this.br4 = this.brightIdx === 4 ? on : off
+    this.bt0 = this.brightIdx === 0 ? onT : offT
+    this.bt1 = this.brightIdx === 1 ? onT : offT
+    this.bt2 = this.brightIdx === 2 ? onT : offT
+    this.bt3 = this.brightIdx === 3 ? onT : offT
+    this.bt4 = this.brightIdx === 4 ? onT : offT
+    const preset = BRIGHT_PRESETS[this.brightIdx] || BRIGHT_PRESETS[0]
+    this.textColor = preset.color
+  },
+
+  setFont(idx) {
+    if (idx < 0 || idx >= FONT_MODES.length) return
+    this.fontIdx = idx
+    this.syncClasses()
+    storage.set({
+      key: KEY_FONT,
+      value: String(idx),
+      fail: function (data, code) {
+        console.log('[字体设置] 保存字号失败 code=' + code)
+      }
+    })
+    console.log('[字体设置] 字号档位: ' + idx)
+  },
+
+  setBright(idx) {
+    if (idx < 0 || idx >= BRIGHT_COUNT) return
+    this.brightIdx = idx
+    this.syncClasses()
+    storage.set({
+      key: KEY_BRIGHT,
+      value: String(idx),
+      fail: function (data, code) {
+        console.log('[字体设置] 保存明暗失败 code=' + code)
+      }
+    })
+    console.log('[字体设置] 字体明暗: ' + idx + '（' + this.textColor + '）')
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.top {
+  width: 100%;
+  height: 100px;
+  padding: 24px 18px 0 18px;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-btn {
+  width: 46px;
+  height: 58px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.title-box {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  margin-left: 2px;
+  margin-right: 8px;
+}
+
+.title {
+  width: 100%;
+  font-size: 31px;
+  line-height: 38px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: left;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.menu-placeholder {
+  width: 46px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.body {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+}
+
+.inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 6px 18px 60px 18px;
+}
+
+.card {
+  width: 100%;
+  flex-direction: column;
+  padding: 18px;
+  margin-bottom: 12px;
+  border-radius: 26px;
+  background-color: #1c1c1e;
+}
+
+.card-title {
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.preview {
+  width: 100%;
+  flex-direction: column;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  border-radius: 20px;
+  background-color: #141416;
+}
+
+.preview-title {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: bold;
+}
+
+.preview-sub {
+  font-size: 21px;
+  line-height: 29px;
+  margin-top: 4px;
+}
+
+.seg {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+}
+
+.seg-btn {
+  flex: 1;
+  height: 56px;
+  margin-right: 8px;
+  border-radius: 16px;
+  background-color: #2c2c2e;
+  justify-content: center;
+  align-items: center;
+}
+
+.seg-last {
+  margin-right: 0;
+}
+
+.seg-on {
+  background-color: #0a84ff;
+}
+
+.seg-txt {
+  font-size: 23px;
+  line-height: 28px;
+  font-weight: bold;
+  color: #d1d1d6;
+  text-align: center;
+}
+
+.seg-txt-on {
+  color: #ffffff;
+}
+</style>

@@ -1,0 +1,274 @@
+<template>
+  <div class="page">
+    <div class="top">
+      <div class="back-btn" onclick="goBack">
+        <text class="back-ico">‹</text>
+      </div>
+      <div class="title-box">
+        <text class="title">主页设置</text>
+      </div>
+      <div class="menu-placeholder"></div>
+    </div>
+
+    <scroll class="body" scroll-y="true">
+      <div class="inner">
+        <div class="card">
+          <text class="card-title">排序方式</text>
+          <div class="seg">
+            <div class="{{s0}}" onclick="setSort('latest')">
+              <text class="{{st0}}">最新上传</text>
+            </div>
+            <div class="{{s1}}" onclick="setSort('recent')">
+              <text class="{{st1}}">最近阅读</text>
+            </div>
+            <div class="{{s2}} seg-last" onclick="setSort('name')">
+              <text class="{{st2}}">名称</text>
+            </div>
+          </div>
+
+          <text class="card-title card-title-gap">排序方向</text>
+          <div class="seg">
+            <div class="{{o0}}" onclick="setOrder('asc')">
+              <text class="{{ot0}}">正序</text>
+            </div>
+            <div class="{{o1}} seg-last" onclick="setOrder('desc')">
+              <text class="{{ot1}}">倒序</text>
+            </div>
+          </div>
+        </div>
+      </div>
+    </scroll>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+import storage from '@system.storage'
+
+const KEY_SORT = 'md_home_sort'
+const KEY_ORDER = 'md_home_order'
+
+export default {
+  private: {
+    sortMode: 'latest',
+    orderMode: 'desc',
+    s0: 'seg-btn seg-on',
+    s1: 'seg-btn',
+    s2: 'seg-btn',
+    st0: 'seg-txt seg-txt-on',
+    st1: 'seg-txt',
+    st2: 'seg-txt',
+    o0: 'seg-btn',
+    o1: 'seg-btn seg-on',
+    ot0: 'seg-txt',
+    ot1: 'seg-txt seg-txt-on'
+  },
+
+  onShow() {
+    this.loadSettings()
+  },
+
+  loadSettings() {
+    const self = this
+    storage.get({
+      key: KEY_SORT,
+      default: 'latest',
+      success: function (d) {
+        if (d === 'latest' || d === 'recent' || d === 'name') self.sortMode = d
+        else if (d === 'default') self.sortMode = 'latest'
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+    storage.get({
+      key: KEY_ORDER,
+      default: 'desc',
+      success: function (d) {
+        if (d === 'asc' || d === 'desc') self.orderMode = d
+        self.syncClasses()
+      },
+      fail: function () {
+        self.syncClasses()
+      }
+    })
+  },
+
+  syncClasses() {
+    const on = 'seg-btn seg-on'
+    const off = 'seg-btn'
+    const onT = 'seg-txt seg-txt-on'
+    const offT = 'seg-txt'
+    this.s0 = this.sortMode === 'latest' ? on : off
+    this.s1 = this.sortMode === 'recent' ? on : off
+    this.s2 = this.sortMode === 'name' ? on : off
+    this.st0 = this.sortMode === 'latest' ? onT : offT
+    this.st1 = this.sortMode === 'recent' ? onT : offT
+    this.st2 = this.sortMode === 'name' ? onT : offT
+    this.o0 = this.orderMode === 'asc' ? on : off
+    this.o1 = this.orderMode === 'desc' ? on : off
+    this.ot0 = this.orderMode === 'asc' ? onT : offT
+    this.ot1 = this.orderMode === 'desc' ? onT : offT
+  },
+
+  setSort(mode) {
+    if (mode !== 'latest' && mode !== 'recent' && mode !== 'name') return
+    this.sortMode = mode
+    this.syncClasses()
+    storage.set({
+      key: KEY_SORT,
+      value: mode,
+      fail: function (data, code) {
+        console.log('[主页设置] 保存排序失败 code=' + code)
+      }
+    })
+    console.log('[主页设置] 排序方式: ' + mode)
+  },
+
+  setOrder(order) {
+    if (order !== 'asc' && order !== 'desc') return
+    this.orderMode = order
+    this.syncClasses()
+    storage.set({
+      key: KEY_ORDER,
+      value: order,
+      fail: function (data, code) {
+        console.log('[主页设置] 保存排序方向失败 code=' + code)
+      }
+    })
+    console.log('[主页设置] 排序方向: ' + order)
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 480px;
+  height: 571px;
+  flex-direction: column;
+  background-color: #000000;
+}
+
+.top {
+  width: 100%;
+  height: 100px;
+  padding: 24px 18px 0 18px;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-btn {
+  width: 46px;
+  height: 58px;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.back-ico {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.title-box {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  margin-left: 2px;
+  margin-right: 8px;
+}
+
+.title {
+  width: 100%;
+  font-size: 31px;
+  line-height: 38px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: left;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.menu-placeholder {
+  width: 46px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+.body {
+  width: 100%;
+  height: 471px;
+  flex-direction: column;
+}
+
+.inner {
+  width: 100%;
+  flex-direction: column;
+  padding: 6px 18px 60px 18px;
+}
+
+.card {
+  width: 100%;
+  flex-direction: column;
+  padding: 18px;
+  border-radius: 26px;
+  background-color: #1c1c1e;
+}
+
+.card-title {
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: bold;
+  color: #ffffff;
+  margin-bottom: 12px;
+}
+
+.card-title-gap {
+  margin-top: 22px;
+}
+
+.seg {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+}
+
+.seg-btn {
+  flex: 1;
+  height: 56px;
+  margin-right: 8px;
+  border-radius: 16px;
+  background-color: #2c2c2e;
+  justify-content: center;
+  align-items: center;
+}
+
+.seg-last {
+  margin-right: 0;
+}
+
+.seg-on {
+  background-color: #0a84ff;
+}
+
+.seg-txt {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: bold;
+  color: #d1d1d6;
+  text-align: center;
+}
+
+.seg-txt-on {
+  color: #ffffff;
+}
+</style>
