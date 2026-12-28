@@ -1,6 +1,6 @@
 <template>
-  <div class="page">
-    <div class="top">
+  <div class="page {{roundCls}}" style="height: {{pageH}}px;">
+    <div class="top" style="height: {{headerH}}px;">
       <div class="icon-btn" onclick="goBack">
         <text class="back-ico">‹</text>
       </div>
@@ -8,7 +8,7 @@
       <div class="icon-btn-placeholder"></div>
     </div>
 
-    <div class="body">
+    <div class="body" style="height: {{contentH}}px;">
       <div class="badge {{badgeCls}}">
         <text class="badge-txt {{badgeTxtCls}}">{{badge}}</text>
       </div>
@@ -29,9 +29,14 @@
 <script>
 import router from '@system.router'
 import brightness from '@system.brightness'
+import { getScreen } from '../../common/screen.js'
 
 export default {
   private: {
+    pageH: 571,
+    headerH: 100,
+    contentH: 471,
+    roundCls: '',
     state: 'wait',
     persent: 0,
     fileName: '',
@@ -47,6 +52,12 @@ export default {
     this.eventIndex = -1
     this.lastError = ''
     const self = this
+    getScreen(function (info) {
+      self.pageH = info.pageH
+      self.headerH = info.headerH
+      self.contentH = info.contentH
+      self.roundCls = info.cls
+    })
 
     if (globalThis.conn) {
       this.eventIndex = globalThis.conn.addEventListener(function (e) {
@@ -428,5 +439,45 @@ export default {
 
 .up-pct {
   color: #0a84ff;
+}
+@media screen and (shape: circle) {
+  .top {
+    padding: 28px 76px 0 76px;
+  }
+  .body {
+    padding: 18px 58px 0 58px;
+  }
+  .badge {
+    width: 118px;
+    height: 118px;
+    border-radius: 38px;
+    margin-bottom: 16px;
+  }
+  .badge-txt {
+    font-size: 56px;
+    line-height: 62px;
+  }
+  .state-title {
+    font-size: 32px;
+    line-height: 42px;
+    margin-bottom: 8px;
+  }
+  .state-txt {
+    font-size: 21px;
+    line-height: 32px;
+  }
+  .file-box {
+    margin-top: 18px;
+    padding: 14px 18px;
+  }
+}
+
+@media screen and (shape: pill-shaped) {
+  .top {
+    padding: 20px 44px 0 44px;
+  }
+  .body {
+    padding: 24px 48px 0 48px;
+  }
 }
 </style>

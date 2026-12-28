@@ -344,6 +344,7 @@ function allocateColumns(weights, avail, cols) {
  */
 export function layoutDocument(rawBlocks, scale, opts) {
   const options = opts || {}
+  const contentW = Number(options.contentW) > 0 ? Number(options.contentW) : CONTENT_W
   const units = []
   let seq = 0
   const nextKey = function (base) {
@@ -366,7 +367,7 @@ export function layoutDocument(rawBlocks, scale, opts) {
     const mb = margin[1]
 
     if (mode === 'code') {
-      const avail = CONTENT_W - BOX_PAD_X
+      const avail = contentW - BOX_PAD_X
       const srcLines = b.lines && b.lines.length ? b.lines : [' ']
       const wrapped = []
       for (let i = 0; i < srcLines.length; i++) {
@@ -394,7 +395,7 @@ export function layoutDocument(rawBlocks, scale, opts) {
     }
 
     if (mode === 'quote') {
-      const avail = CONTENT_W - BOX_PAD_X
+      const avail = contentW - BOX_PAD_X
       const lines = wrapSegs(b.segs || [], avail, fs)
       const chunks = splitChunks(lines, MAX_QUOTE_LINES)
       for (let ci = 0; ci < chunks.length; ci++) {
@@ -418,7 +419,7 @@ export function layoutDocument(rawBlocks, scale, opts) {
     }
 
     if (mode === 'table') {
-      layoutTable(b, fs, lh, mt, mb, units, function () { return 't' + bi })
+      layoutTable(b, fs, lh, mt, mb, units, function () { return 't' + bi }, contentW)
       continue
     }
 
@@ -437,7 +438,7 @@ export function layoutDocument(rawBlocks, scale, opts) {
       if (!mkW) mkW = 32
     }
     const pad = b.pad || 0
-    const avail = Math.max(80, CONTENT_W - pad - mkW)
+    const avail = Math.max(80, contentW - pad - mkW)
     const lines = wrapSegs(b.segs || [], avail, fs)
     const chunks = splitChunks(lines, MAX_TEXT_LINES)
     for (let ci = 0; ci < chunks.length; ci++) {
@@ -521,7 +522,7 @@ export function layoutDocument(rawBlocks, scale, opts) {
   }
 }
 
-function layoutTable(b, fs, lh, mt, mb, units, baseKey) {
+function layoutTable(b, fs, lh, mt, mb, units, baseKey, contentW) {
   const cols = Math.max(1, b.cols || (b.header ? b.header.length : 1))
   const parseCell = function (segs) {
     return segs || []
@@ -550,7 +551,7 @@ function layoutTable(b, fs, lh, mt, mb, units, baseKey) {
     }
     weights[i] = Math.max(3, maxEm)
   }
-  const colW = allocateColumns(weights, CONTENT_W, cols)
+  const colW = allocateColumns(weights, contentW || CONTENT_W, cols)
 
   // 表头
   let hdrMax = 1

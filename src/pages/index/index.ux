@@ -1,6 +1,6 @@
 <template>
-  <div class="page">
-    <div class="header">
+  <div class="page {{roundCls}}" style="height: {{pageH}}px;">
+    <div class="header" style="height: {{headerH}}px;">
       <div class="header-titles">
         <text class="app-title">书架</text>
         <text class="app-sub">共 {{total}} 本 · 内置 {{builtinCount}} · 同步 {{syncedCount}}</text>
@@ -10,7 +10,7 @@
       </div>
     </div>
 
-    <scroll class="shelf" scroll-y="true">
+    <scroll class="shelf" scroll-y="true" style="height: {{contentH}}px;">
       <div class="shelf-inner">
         <div class="card" for="{{books}}" tid="key" onclick="openBook($item.key)">
           <div class="cover {{$item.coverCls}}">
@@ -43,6 +43,7 @@
 import router from '@system.router'
 import file from '@system.file'
 import storage from '@system.storage'
+import { getScreen } from '../../common/screen.js'
 import BUILTIN from '../../common/books/index.js'
 
 const BOOK_DIR = 'internal://files/books/'
@@ -85,10 +86,21 @@ export default {
     books: [],
     total: 0,
     builtinCount: 0,
-    syncedCount: 0
+    syncedCount: 0,
+    pageH: 571,
+    headerH: 100,
+    contentH: 471,
+    roundCls: ''
   },
   onInit() {
     console.log('[书架] 初始化')
+    const self = this
+    getScreen(function (info) {
+      self.pageH = info.pageH
+      self.headerH = info.headerH
+      self.contentH = info.contentH
+      self.roundCls = info.cls
+    })
   },
   onShow() {
     this.reload()
@@ -469,6 +481,25 @@ export default {
   line-height: 34px;
   color: #8e8e93;
   text-align: center;
+}
+
+/* 圆屏 / 胶囊屏安全区适配（Vela 媒体查询） */
+@media screen and (shape: circle) {
+  .header {
+    padding: 28px 86px 0 86px;
+  }
+  .shelf-inner {
+    padding: 6px 34px 96px 34px;
+  }
+}
+
+@media screen and (shape: pill-shaped) {
+  .header {
+    padding: 20px 48px 0 48px;
+  }
+  .shelf-inner {
+    padding: 6px 44px 90px 44px;
+  }
 }
 
 </style>

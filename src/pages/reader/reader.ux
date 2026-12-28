@@ -1,7 +1,7 @@
 <template>
-  <div class="page">
+  <div class="page {{roundCls}}" style="height: {{pageH}}px;">
     <!-- 阅读主界面：官方 Vela 风格，标题左对齐，不在正文页显示进度与目录位置 -->
-    <div class="top" if="{{panel === ''}}">
+    <div class="top" if="{{panel === ''}}" style="height: {{headerH}}px;">
       <div class="clock-row" if="{{showClock}}">
         <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
       </div>
@@ -19,8 +19,8 @@
       </div>
     </div>
 
-    <scroll id="readerScroll" class="content" if="{{panel === ''}}" scroll-y="true" bounces="true" onscroll="onScroll" oncrownrotationchanged="onCrown">
-      <div class="doc" if="{{status === 'ready'}}">
+    <scroll id="readerScroll" class="content" if="{{panel === ''}}" scroll-y="true" bounces="true" onscroll="onScroll" oncrownrotationchanged="onCrown" style="height: {{contentH}}px;">
+      <div class="doc {{roundCls}}" if="{{status === 'ready'}}">
         <div if="{{padTop > 0}}" class="vpad" style="height: {{padTop}}px;"></div>
         <div for="{{(ui, b) in visibleBlocks}}" tid="key" class="vrow" style="padding-top: {{b.mt}}px; padding-bottom: {{b.mb}}px; padding-left: {{b.pad}}px;">
           <text if="{{b.marker}}" class="mk {{b.mkCls}}" style="width: {{b.mkW}}px; height: {{b.lh}}px; font-size: {{b.mfs}}px; line-height: {{b.lh}}px;">{{b.marker}}</text>
@@ -52,17 +52,17 @@
         <div if="{{padBottom > 0}}" class="vpad" style="height: {{padBottom}}px;"></div>
       </div>
 
-      <div class="state" if="{{status === 'loading'}}">
+      <div class="state" if="{{status === 'loading'}}" style="height: {{contentH}}px;">
         <text class="state-title">正在加载…</text>
       </div>
-      <div class="state" elif="{{status === 'empty'}}">
+      <div class="state" elif="{{status === 'empty'}}" style="height: {{contentH}}px;">
         <text class="state-title">这是一篇空文档</text>
         <text class="state-txt">{{errorMsg}}</text>
         <div class="ghost-btn" onclick="goBack">
           <text class="ghost-btn-txt">返回书架</text>
         </div>
       </div>
-      <div class="state" elif="{{status === 'error'}}">
+      <div class="state" elif="{{status === 'error'}}" style="height: {{contentH}}px;">
         <text class="state-title">打不开这篇文档</text>
         <text class="state-txt">{{errorMsg}}</text>
         <div class="ghost-btn" onclick="goBack">
@@ -72,8 +72,8 @@
     </scroll>
 
     <!-- 目录（首次打开目录模式 / 阅读中打开目录共用） -->
-    <div class="panel" if="{{panel === 'toc'}}">
-      <div class="top">
+    <div class="panel" if="{{panel === 'toc'}}" style="height: {{pageH}}px;">
+      <div class="top" style="height: {{headerH}}px;">
         <div class="clock-row" if="{{showClock}}">
           <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
         </div>
@@ -88,7 +88,7 @@
           <div class="menu-placeholder"></div>
         </div>
       </div>
-      <scroll id="tocScroll" class="toc-scroll" scroll-y="true">
+      <scroll id="tocScroll" class="toc-scroll" scroll-y="true" style="height: {{contentH}}px;">
         <div class="toc-inner">
           <div for="{{toc}}" tid="id" class="{{$item.cls}}" onclick="tapToc($idx)">
             <text class="{{$item.noCls}}" if="{{$item.no}}">{{$item.no}}</text>
@@ -102,8 +102,8 @@
     </div>
 
     <!-- 阅读菜单：阅读进度与目录位置只在菜单里展示 -->
-    <div class="panel" if="{{panel === 'menu'}}">
-      <div class="top">
+    <div class="panel" if="{{panel === 'menu'}}" style="height: {{pageH}}px;">
+      <div class="top" style="height: {{headerH}}px;">
         <div class="clock-row" if="{{showClock}}">
           <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
         </div>
@@ -117,7 +117,7 @@
           <div class="menu-placeholder"></div>
         </div>
       </div>
-      <scroll class="toc-scroll" scroll-y="true">
+      <scroll class="toc-scroll" scroll-y="true" style="height: {{contentH}}px;">
         <div class="menu-inner">
           <div class="prog-card">
             <text class="prog-label">阅读进度</text>
@@ -159,8 +159,8 @@
     </div>
 
     <!-- 删除同步文档确认 -->
-    <div class="panel" if="{{panel === 'confirmDelete'}}">
-      <div class="top">
+    <div class="panel" if="{{panel === 'confirmDelete'}}" style="height: {{pageH}}px;">
+      <div class="top" style="height: {{headerH}}px;">
         <div class="clock-row" if="{{showClock}}">
           <text class="clock-txt" style="color: {{textColor}};">{{nowTime}}</text>
         </div>
@@ -198,7 +198,8 @@ import router from '@system.router'
 import prompt from '@system.prompt'
 import brightness from '@system.brightness'
 import { parseMarkdown } from '../../common/md.js'
-import { layoutDocument, VIEW_H, DOC_TOP, DOC_BOTTOM, BUFFER_PRESETS } from '../../common/layout.js'
+import { layoutDocument, DOC_TOP, DOC_BOTTOM, BUFFER_PRESETS } from '../../common/layout.js'
+import { getScreen } from '../../common/screen.js'
 import { buildChapters, buildToc } from '../../common/chapters.js'
 import BUILTIN from '../../common/books/index.js'
 import {
@@ -286,11 +287,18 @@ export default {
     deleteDesc: '从手表移除这篇文档及阅读进度',
     textColor: '#FFFFFF',
     showClock: true,
-    nowTime: '00:00'
+    nowTime: '00:00',
+    pageH: 571,
+    headerH: 100,
+    contentH: 471,
+    roundCls: ''
   },
 
   onInit() {
     const self = this
+    this.viewH = 471
+    this.contentW = 432
+    this.docPad = 24
     this.rawBlocks = null
     this.chapters = []
     this.layout = null
@@ -335,7 +343,16 @@ export default {
     this.resetFlipGesture()
     this.flipLockUntil = 0
     this.bottomArmedAt = 0
-    this.startLoad()
+    getScreen(function (info) {
+      self.pageH = info.pageH
+      self.headerH = info.headerH
+      self.contentH = info.contentH
+      self.roundCls = info.cls
+      self.viewH = info.contentH
+      self.contentW = info.contentW
+      self.docPad = info.docPad
+      self.startLoad()
+    })
   },
   onShow() {
     if (!this.hasShown) {
@@ -934,7 +951,7 @@ export default {
   renderFlat(ratio, jumpChapter, jumpRatio) {
     const mode = FONT_MODES[this.fontIdx] || FONT_MODES[1]
     const t0 = Date.now()
-    const layout = layoutDocument(this.rawBlocks || [], mode.scale, { endMode: 'end' })
+    const layout = layoutDocument(this.rawBlocks || [], mode.scale, { endMode: 'end', contentW: this.contentW })
     this.applyBrightToLayout(layout)
     console.log('[阅读] 平铺排版整篇: ' + layout.units.length + ' 单元，高 ' + layout.totalH + 'px，耗时 ' + (Date.now() - t0) + 'ms')
     this.readMode = 'flat'
@@ -1021,7 +1038,8 @@ export default {
     const layout = layoutDocument(ch.blocks || [], mode.scale, {
       endMode: 'chapter',
       isLast: isLast,
-      nextTitle: isLast ? '' : chapters[idx + 1].title
+      nextTitle: isLast ? '' : chapters[idx + 1].title,
+      contentW: this.contentW
     })
     this.applyBrightToLayout(layout)
     console.log('[阅读] 排版 ' + (idx + 1) + '/' + n + '「' + ch.title + '」: ' + layout.units.length + ' 单元，高 ' + layout.totalH + 'px，耗时 ' + (Date.now() - t0) + 'ms')
@@ -1079,7 +1097,7 @@ export default {
   /** 当前排版下的最大可滚动距离 */
   maxScroll() {
     if (!this.layout) return 0
-    return Math.max(0, this.layout.totalH - VIEW_H)
+    return Math.max(0, this.layout.totalH - this.viewH)
   },
 
   /** 二分查找：第一个「底边 > y」的单元下标 */
@@ -1157,13 +1175,13 @@ export default {
     if (!n) return
     // 实际视口范围
     let vs = this.findFirstVisible(Math.max(0, y))
-    let ve = this.findFirstVisible(y + VIEW_H)
+    let ve = this.findFirstVisible(y + this.viewH)
     if (vs >= n) vs = n - 1
     if (ve <= vs) ve = vs + 1
     if (ve > n) ve = n
     // 视口上下缓冲范围
     let bs = this.findFirstVisible(Math.max(0, y - this.bufAbove))
-    let be = this.findFirstVisible(y + VIEW_H + this.bufBelow)
+    let be = this.findFirstVisible(y + this.viewH + this.bufBelow)
     if (bs >= n) bs = n - 1
     if (be <= bs) be = bs + 1
     if (be > n) be = n
@@ -2758,5 +2776,46 @@ export default {
 
 .confirm-btn-txt {
   color: #ffffff;
+}
+
+/* 圆屏 / 胶囊屏安全区适配（Vela 媒体查询） */
+@media screen and (shape: circle) {
+  .top {
+    padding: 28px 86px 0 86px;
+  }
+  .doc {
+    padding: 0 34px;
+  }
+  .toc-inner {
+    padding-left: 34px;
+    padding-right: 34px;
+  }
+  .menu-inner {
+    padding-left: 34px;
+    padding-right: 34px;
+  }
+  .confirm-body {
+    padding: 0 54px 50px 54px;
+  }
+}
+
+@media screen and (shape: pill-shaped) {
+  .top {
+    padding: 14px 64px 0 64px;
+  }
+  .doc {
+    padding: 0 46px;
+  }
+  .toc-inner {
+    padding-left: 46px;
+    padding-right: 46px;
+  }
+  .menu-inner {
+    padding-left: 46px;
+    padding-right: 46px;
+  }
+  .confirm-body {
+    padding: 0 62px 50px 62px;
+  }
 }
 </style>

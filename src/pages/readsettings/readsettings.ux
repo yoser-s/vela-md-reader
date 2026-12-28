@@ -1,6 +1,6 @@
 <template>
-  <div class="page">
-    <div class="top">
+  <div class="page {{roundCls}}" style="height: {{pageH}}px;">
+    <div class="top" style="height: {{headerH}}px;">
       <div class="back-btn" onclick="goBack">
         <text class="back-ico">‹</text>
       </div>
@@ -10,7 +10,7 @@
       <div class="menu-placeholder"></div>
     </div>
 
-    <scroll class="body" scroll-y="true">
+    <scroll class="body" scroll-y="true" style="height: {{contentH}}px;">
       <div class="inner">
         <div class="card">
           <text class="card-title">阅读模式</text>
@@ -119,6 +119,7 @@ import router from '@system.router'
 import storage from '@system.storage'
 import prompt from '@system.prompt'
 import { SCREEN_OFF_PRESETS, KEY_PREF, KEY_SCREEN_OFF, KEY_SHOW_CLOCK } from '../../common/prefs.js'
+import { getScreen } from '../../common/screen.js'
 
 const KEY_HIDDEN = 'md_hidden_builtin'
 const BUFFER_COUNT = 4
@@ -126,6 +127,10 @@ const SCREEN_COUNT = SCREEN_OFF_PRESETS.length
 
 export default {
   private: {
+    pageH: 571,
+    headerH: 100,
+    contentH: 471,
+    roundCls: '',
     readMode: 'chapter',
     firstOpen: 'content',
     resumeMode: 'resume',
@@ -169,6 +174,16 @@ export default {
     k1: 'seg-btn',
     kt0: 'seg-txt seg-txt-on',
     kt1: 'seg-txt'
+  },
+
+  onInit() {
+    const self = this
+    getScreen(function (info) {
+      self.pageH = info.pageH
+      self.headerH = info.headerH
+      self.contentH = info.contentH
+      self.roundCls = info.cls
+    })
   },
 
   onShow() {
@@ -572,5 +587,22 @@ export default {
   color: #636366;
   margin-left: 10px;
   flex-shrink: 0;
+}
+@media screen and (shape: circle) {
+  .top {
+    padding: 28px 86px 0 86px;
+  }
+  .inner {
+    padding: 6px 34px 76px 34px;
+  }
+}
+
+@media screen and (shape: pill-shaped) {
+  .top {
+    padding: 20px 48px 0 48px;
+  }
+  .inner {
+    padding: 6px 46px 76px 46px;
+  }
 }
 </style>

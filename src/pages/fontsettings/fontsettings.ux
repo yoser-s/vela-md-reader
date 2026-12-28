@@ -1,6 +1,6 @@
 <template>
-  <div class="page">
-    <div class="top">
+  <div class="page {{roundCls}}" style="height: {{pageH}}px;">
+    <div class="top" style="height: {{headerH}}px;">
       <div class="back-btn" onclick="goBack">
         <text class="back-ico">‹</text>
       </div>
@@ -10,7 +10,7 @@
       <div class="menu-placeholder"></div>
     </div>
 
-    <scroll class="body" scroll-y="true">
+    <scroll class="body" scroll-y="true" style="height: {{contentH}}px;">
       <div class="inner">
         <div class="card">
           <text class="card-title">字号</text>
@@ -60,11 +60,16 @@
 import router from '@system.router'
 import storage from '@system.storage'
 import { FONT_MODES, BRIGHT_PRESETS, KEY_FONT, KEY_BRIGHT } from '../../common/prefs.js'
+import { getScreen } from '../../common/screen.js'
 
 const BRIGHT_COUNT = BRIGHT_PRESETS.length
 
 export default {
   private: {
+    pageH: 571,
+    headerH: 100,
+    contentH: 471,
+    roundCls: '',
     fontIdx: 1,
     brightIdx: 0,
     textColor: '#FFFFFF',
@@ -84,6 +89,16 @@ export default {
     bt2: 'seg-txt',
     bt3: 'seg-txt',
     bt4: 'seg-txt'
+  },
+
+  onInit() {
+    const self = this
+    getScreen(function (info) {
+      self.pageH = info.pageH
+      self.headerH = info.headerH
+      self.contentH = info.contentH
+      self.roundCls = info.cls
+    })
   },
 
   onShow() {
@@ -319,5 +334,22 @@ export default {
 
 .seg-txt-on {
   color: #ffffff;
+}
+@media screen and (shape: circle) {
+  .top {
+    padding: 28px 86px 0 86px;
+  }
+  .inner {
+    padding: 6px 34px 70px 34px;
+  }
+}
+
+@media screen and (shape: pill-shaped) {
+  .top {
+    padding: 20px 48px 0 48px;
+  }
+  .inner {
+    padding: 6px 46px 70px 46px;
+  }
 }
 </style>
