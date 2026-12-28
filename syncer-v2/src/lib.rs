@@ -84,7 +84,7 @@ impl lifecycle::Guest for MdReaderSyncer {
     #[allow(async_fn_in_trait)]
     fn on_load() -> () {
         logger::init();
-        ui::log("插件已加载 v1.3.0");
+        ui::log("插件已加载 v1.0");
     }
 }
 

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "aiot start --watch",
-    "build": "aiot build",
+    "build": "aiot build && node scripts/finalize-rpk.mjs",
     "release": "aiot release",
     "docs": "node scripts/build-docs.mjs"
   },

@@ -21,6 +21,7 @@ const EVENT_PICK_FILE: &str = "pick_file";
 const EVENT_SEND_FILE: &str = "send_file";
 const EVENT_CANCEL_SEND: &str = "cancel_send";
 const EVENT_TOGGLE_LOGS: &str = "toggle_logs";
+const EVENT_TOGGLE_SUPPORT: &str = "toggle_support";
 
 const TIMER_HIDE_MESSAGE: &str = "md_timer_hide_message";
 const TIMER_START_HANDSHAKE: &str = "md_timer_start_handshake";
@@ -74,6 +75,7 @@ struct UiState {
     file_chars: usize,
     file_text: Option<String>,
     show_logs: bool,
+    show_support: bool,
     progress: f32,
     status_message: Option<String>,
     status_tone: StatusTone,
@@ -91,6 +93,8 @@ struct UiState {
 }
 
 static UI_STATE: OnceLock<Mutex<UiState>> = OnceLock::new();
+/// 赞赏码按需生成一次 data URI（图片已压缩为 240x240 索引色 PNG，约 9KB）
+static SUPPORT_QR_URI: OnceLock<String> = OnceLock::new();
 /// 最近日志（同时输出到 host stdout 和插件界面底部，方便手机端截图排查）
 const MAX_UI_LOG_LINES: usize = 22;
 static UI_LOG_LINES: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
@@ -122,6 +126,7 @@ fn ui_state() -> &'static Mutex<UiState> {
             file_chars: 0,
             file_text: None,
             show_logs: false,
+            show_support: false,
             progress: 0.0,
             status_message: None,
             status_tone: StatusTone::Neutral,
@@ -196,6 +201,7 @@ pub fn ui_event_processor(evtype: ui::Event, event: &str, _event_payload: &str) 
             EVENT_SEND_FILE => handle_send_file(),
             EVENT_CANCEL_SEND => handle_cancel_send(),
             EVENT_TOGGLE_LOGS => handle_toggle_logs(),
+            EVENT_TOGGLE_SUPPORT => handle_toggle_support(),
             _ => {}
         }
     }
@@ -386,6 +392,50 @@ fn handle_toggle_logs() {
     if should_render {
         render_from_state();
     }
+}
+
+fn handle_toggle_support() {
+    let should_render = {
+        let mut guard = ui_state().lock().unwrap_or_else(|p| p.into_inner());
+        let s = &mut *guard;
+        s.show_support = !s.show_support;
+        s.root_element_id.is_some()
+    };
+    if should_render {
+        render_from_state();
+    }
+}
+
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = *chunk.get(1).unwrap_or(&0);
+        let b2 = *chunk.get(2).unwrap_or(&0);
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(b2 & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn support_qr_data_uri() -> &'static str {
+    SUPPORT_QR_URI.get_or_init(|| {
+        format!(
+            "data:image/png;base64,{}",
+            base64_encode(include_bytes!("../assets/support_qr.png"))
+        )
+    })
 }
 
 fn handle_pick_file() {
@@ -1217,6 +1267,52 @@ fn build_main_ui(state: &UiState) -> ui::Element {
             }
         }
         root = root.child(log_card);
+    }
+
+    // 底部不显眼的灰色下划线「支持作者」链接，点击展开/收起赞赏码
+    let support_text = ui::Element::new(ui::ElementType::P, Some("支持作者"))
+        .size(11)
+        .text_color("#636366");
+    let support_line = ui::Element::new(ui::ElementType::Div, None)
+        .bg("#636366")
+        .width(42)
+        .height(1)
+        .radius(1)
+        .margin_top(2);
+    let support_toggle = ui::Element::new(ui::ElementType::Div, None)
+        .flex()
+        .flex_direction(ui::FlexDirection::Column)
+        .align_center()
+        .justify_center()
+        .margin_top(14)
+        .on(ui::Event::Click, EVENT_TOGGLE_SUPPORT)
+        .child(support_text)
+        .child(support_line);
+    root = root.child(support_toggle);
+
+    if state.show_support {
+        let qr_image = ui::Element::new(ui::ElementType::Image, Some(support_qr_data_uri()))
+            .width(190)
+            .height(190)
+            .radius(12);
+        let qr_caption = ui::Element::new(ui::ElementType::P, Some("请作者喝杯柠檬水"))
+            .size(11)
+            .text_color(GRAY)
+            .margin_top(6);
+        let support_card = ui::Element::new(ui::ElementType::Div, None)
+            .flex()
+            .flex_direction(ui::FlexDirection::Column)
+            .align_center()
+            .justify_center()
+            .padding(12)
+            .bg(CARD)
+            .border(1, LINE)
+            .radius(16)
+            .width_full()
+            .margin_top(8)
+            .child(qr_image)
+            .child(qr_caption);
+        root = root.child(support_card);
     }
     root
 }

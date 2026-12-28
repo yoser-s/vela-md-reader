@@ -42,7 +42,7 @@ import router from '@system.router'
 
 export default {
   private: {
-    version: '1.7.0'
+    version: '1.0'
   },
   goBack() {
     router.back()
