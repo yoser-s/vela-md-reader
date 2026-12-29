@@ -3,7 +3,7 @@
     "id": "io.github.yoser_s.md_reader",
     "restype": "quick_app",
     "name": "MD阅读",
-    "description": "面向vela的离线 Markdown 阅读器，适合用手表刷题、看小说和阅读技术文档，比普通 txt 更好用。\n\n相比 txt 的优势\n- 支持标题分章与层级目录（1 / 1.1 / 1.1.1），长篇小说和题库可以按章节跳转\n- 刷题时可用代码块、表格、列表、任务清单和重点标记，排版清晰不串行\n- 支持字号、5 档字体明暗、分章/平铺阅读、息屏时长和顶部时间\n- 自动保存阅读进度，支持书架排序与文档删除，纯黑省电的 Vela 风格界面\n\n同步方式\n在 AstroBox 中安装「MD 阅读同步器」插件，选择 `.md` 文件后发送到手表即可离线阅读。\n\n--理论上所有可安装的设备都可用 但仅经过rw6的实机验证",
+    "description": "面向 Redmi Watch 6 的离线 Markdown 阅读器，适合用手表刷题、看小说和阅读技术文档，比普通 txt 更好用。\n\n相比 txt 的优势\n- 支持标题分章与层级目录（1 / 1.1 / 1.1.1），长篇小说和题库可以按章节跳转\n- 刷题时可用代码块、表格、列表、任务清单和重点标记，排版清晰不串行\n- 支持字号、5 档字体明暗、分章/平铺阅读、息屏时长和顶部时间\n- 自动保存阅读进度，支持书架排序与文档删除，纯黑省电的 Vela 风格界面\n\n同步方式\n在 AstroBox 中安装「MD 阅读同步器」插件，选择 `.md` 文件后发送到手表即可离线阅读。\n\n- 理论所有手表都可用，已经初步做了多设备适配",
     "preview": [
       "media/preview-1-bookshelf.png",
       "media/preview-2-reader.png",
@@ -30,11 +30,6 @@
     }
   ],
   "downloads": {
-    "xmrw6": {
-      "version": "1.0",
-      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
-      "versionCode": 10
-    },
     "xmrw5": {
       "version": "1.0",
       "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
@@ -45,22 +40,7 @@
       "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
       "versionCode": 10
     },
-    "xmb10p": {
-      "version": "1.0",
-      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
-      "versionCode": 10
-    },
-    "xmb11": {
-      "version": "1.0",
-      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
-      "versionCode": 10
-    },
-    "xmb11nfc": {
-      "version": "1.0",
-      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
-      "versionCode": 10
-    },
-    "xmb9p": {
+    "xmrw6": {
       "version": "1.0",
       "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
       "versionCode": 10
@@ -71,6 +51,16 @@
       "versionCode": 10
     },
     "xmws541": {
+      "version": "1.0",
+      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
+      "versionCode": 10
+    },
+    "xmb11": {
+      "version": "1.0",
+      "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
+      "versionCode": 10
+    },
+    "xmb11nfc": {
       "version": "1.0",
       "file_name": "downloads/io.github.yoser_s.md_reader.1.0.rpk",
       "versionCode": 10
