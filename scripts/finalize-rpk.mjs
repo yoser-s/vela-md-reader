@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'src', 'manifest.json'), 'utf8'))
 const version = manifest.versionName
+const pkg = manifest.package
 const dist = path.join(root, 'dist')
-const debugRpk = path.join(dist, `com.mdreader.watch.debug.${version}.rpk`)
-const releaseName = path.join(dist, `com.mdreader.watch.${version}.rpk`)
+const debugRpk = path.join(dist, `${pkg}.debug.${version}.rpk`)
+const releaseName = path.join(dist, `${pkg}.${version}.rpk`)
 
 if (fs.existsSync(debugRpk)) {
   if (fs.existsSync(releaseName)) fs.rmSync(releaseName)

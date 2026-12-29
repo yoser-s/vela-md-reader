@@ -1,5 +1,5 @@
 /** 手表端「MD 阅读」的包名，必须与 src/manifest.json 的 package 一致 */
-export const APP_PACKAGE = 'com.mdreader.watch'
+export const APP_PACKAGE = 'io.github.yoser_s.md_reader'
 
 /** 握手消息的 tag（沿用弦电子书 / 喵喵电子书的 __hs__ 协议） */
 export const HANDSHAKE_TAG = '__hs__'

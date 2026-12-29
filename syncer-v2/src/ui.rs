@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
 
-const APP_PACKAGE: &str = "com.mdreader.watch";
+const APP_PACKAGE: &str = "io.github.yoser_s.md_reader";
 const APP_LABEL: &str = "「MD阅读」";
 const HANDSHAKE_TAG: &str = "__hs__";
 const FILE_TAG: &str = "file";

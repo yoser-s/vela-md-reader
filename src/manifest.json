@@ -1,8 +1,8 @@
 {
-  "package": "com.mdreader.watch",
+  "package": "io.github.yoser_s.md_reader",
   "name": "MD阅读",
   "versionName": "1.0",
-  "versionCode": 9,
+  "versionCode": 10,
   "minPlatformVersion": 1100,
   "icon": "/common/logo.png",
   "simulationVersion": "default",

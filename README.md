@@ -5,9 +5,9 @@
 - 作者：**yosers_**
 - 仓库：<https://github.com/yoser-s/vela-md-reader>
 - 版本：**1.0**
-- 安装包：`com.mdreader.watch.1.0.rpk`（手表） + `md-reader-syncer-v2.abp`（同步器，导入 AstroBox 即可）
+- 安装包：`io.github.yoser_s.md_reader.1.0.rpk`（手表） + `md-reader-syncer-v2.abp`（同步器，导入 AstroBox 即可）
 
-> 构建产物未签名，仅供个人安装使用，不适合提交官方应用市场。
+> 正式发布包使用 `sign/` 下的个人证书签名；私钥仅保存在本地，已加入 `.gitignore`，请自行做好备份。
 
 ---
 
@@ -53,7 +53,7 @@
 ### 1. 手表端
 
 1. 用 AstroBox 连接手表。
-2. 安装构建产物 `dist/com.mdreader.watch.1.0.rpk`（或发布页附件）。
+2. 安装构建产物 `dist/io.github.yoser_s.md_reader.1.0.rpk`（或发布页附件）。
 3. 安装后在手表应用列表打开「MD阅读」。
 
 ### 2. 同步器
@@ -71,7 +71,7 @@ src/                 手表端快应用（Vela .ux）
   common/            文档解析、排版、分章、屏幕适配、预置文档与图标
   pages/             书架、阅读、同步、设置及其二级页面
 docs/                内置使用说明与语法示例源文件
-scripts/             生成内置文档、整理 rpk 文件名
+scripts/             生成内置文档、整理调试/正式 rpk 文件名
 syncer-v2/           AstroBox V2 同步器（Rust WASM）
   src/ui.rs          深色界面与赞赏码展示
   assets/            压缩后的赞赏码图片
@@ -88,7 +88,12 @@ syncer/              旧版 Node 同步器源码（留档）
 # 手表端
 npm install
 npm run docs          # 生成内置 guide / demo
-npm run build         # 产出 dist/com.mdreader.watch.1.0.rpk（自动去掉 .debug）
+npm run build         # 调试构建：dist/io.github.yoser_s.md_reader.1.0.rpk（自动去掉 .debug）
+npm run release       # 正式签名构建：同步产出 dist 与 downloads 下的正式包
+
+# 正式签名证书（首次构建前）
+# 使用官方文档命令生成 sign/private.pem 与 sign/certificate.pem，例如：
+# openssl req -newkey rsa:2048 -nodes -keyout sign/private.pem -x509 -days 3650 -out sign/certificate.pem
 
 # 同步器
 cd syncer-v2
@@ -96,13 +101,11 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 # 产出 syncer-v2/dist/md-reader-syncer-v2.abp
 ```
 
-`aiot release` 需要正式签名证书；本项目直接使用构建产物改名去掉 `.debug`，不用于官方上架。
-
 ---
 
 ## 说明
 
-- 主要目标设备为 Redmi Watch 6 / Vela，设计宽度 480，包名 `com.mdreader.watch`；同时适配圆屏/矩形手表与矩形/胶囊手环。
+- 主要目标设备为 Redmi Watch 6 / Vela，设计宽度 480，包名 `io.github.yoser_s.md_reader`；同时适配圆屏/矩形手表与矩形/胶囊手环。
 - 多尺寸界面可用官方 Vela 模拟器（`aiot start` / AIoT-IDE）的 466×466、自定义 432×514、336×480、192×490 模拟器验证。
 - 图片不加载网络资源；HTML 标签会被忽略，只保留文字；代码块无语法高亮。
-- 真机日志可通过「小米运动健康 → 我的 → 关于 → Debug → 拉取固件日志」获取，再在日志中搜索 `com.mdreader.watch` 或 `[阅读]`。
+- 真机日志可通过「小米运动健康 → 我的 → 关于 → Debug → 拉取固件日志」获取，再在日志中搜索 `io.github.yoser_s.md_reader` 或 `[阅读]`。
